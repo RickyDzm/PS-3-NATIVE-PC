@@ -71,6 +71,8 @@ namespace Ps3NativeHub
     {
         public string language { get; set; }
         public string sortBy { get; set; }
+        public string viewMode { get; set; }
+        public string accentTheme { get; set; }
         public string lastDiscDir { get; set; }
         public string defaultBackend { get; set; }
         public bool? autoCheckUpdates { get; set; }
@@ -198,12 +200,37 @@ namespace Ps3NativeHub
         public static readonly Color CardHover = Color.FromArgb(22, 31, 52);
         public static readonly Color Surface = Color.FromArgb(14, 20, 34);
         public static readonly Color Border = Color.FromArgb(35, 46, 70);
-        public static readonly Color BorderHover = Color.FromArgb(0, 162, 255);
+        public static Color BorderHover = Color.FromArgb(0, 162, 255);
         public static readonly Color Text = Color.FromArgb(238, 244, 252);
         public static readonly Color Muted = Color.FromArgb(142, 158, 186);
-        public static readonly Color Accent = Color.FromArgb(0, 156, 255);
-        public static readonly Color AccentBright = Color.FromArgb(56, 204, 255);
-        public static readonly Color AccentDeep = Color.FromArgb(0, 92, 208);
+        public static Color Accent = Color.FromArgb(0, 156, 255);
+        public static Color AccentBright = Color.FromArgb(56, 204, 255);
+        public static Color AccentDeep = Color.FromArgb(0, 92, 208);
+
+        public static void ApplyAccentTheme(string theme)
+        {
+            switch ((theme ?? "blue").ToLowerInvariant())
+            {
+                case "graphite":
+                    AccentDeep = Color.FromArgb(62, 74, 96);
+                    Accent = Color.FromArgb(108, 126, 156);
+                    AccentBright = Color.FromArgb(178, 198, 228);
+                    BorderHover = AccentBright;
+                    break;
+                case "purple":
+                    AccentDeep = Color.FromArgb(92, 52, 192);
+                    Accent = Color.FromArgb(142, 88, 248);
+                    AccentBright = Color.FromArgb(196, 148, 255);
+                    BorderHover = AccentBright;
+                    break;
+                default:
+                    AccentDeep = Color.FromArgb(0, 92, 208);
+                    Accent = Color.FromArgb(0, 156, 255);
+                    AccentBright = Color.FromArgb(56, 204, 255);
+                    BorderHover = AccentBright;
+                    break;
+            }
+        }
         public static readonly Color Gold = Color.FromArgb(244, 198, 92);
         public static readonly Color Ok = Color.FromArgb(52, 224, 152);
         public static readonly Color Warn = Color.FromArgb(248, 178, 56);
@@ -570,6 +597,9 @@ namespace Ps3NativeHub
         private int _hoverEmptyBtn = -1;
         private int _selectedIdx = -1;
         private int _cols = 1;
+        public bool ListMode;
+        private const int ListRowH = 62;
+        private const int ListGap = 8;
 
         public void MoveSelection(Keys key)
         {
@@ -642,12 +672,30 @@ namespace Ps3NativeHub
 
         private void LayoutGrid()
         {
-            int padX = 24, padY = 16, gap = 18;
-            int availW = Math.Max(HubCardItem.CardW, Width - padX * 2);
+            if (ListMode)
+            {
+                int padX = 24, padY = 14;
+                int rw = Math.Max(420, Width - padX * 2);
+                _cols = 1;
+                for (int i = 0; i < _cards.Count; i++)
+                {
+                    _cards[i].Bounds = new Rectangle(padX, padY + i * (ListRowH + ListGap), rw, ListRowH);
+                    _cards[i].FavRect = new Rectangle(rw - 296, 17, 28, 28);
+                    _cards[i].PlayRect = new Rectangle(rw - 258, 16, 134, 30);
+                    _cards[i].MenuRect = new Rectangle(rw - 116, 16, 62, 30);
+                    _cards[i].DirRect = new Rectangle(rw - 46, 16, 34, 30);
+                }
+                int ch = padY * 2 + _cards.Count * ListRowH + Math.Max(0, _cards.Count - 1) * ListGap;
+                _maxScroll = Math.Max(0, ch - Height);
+                if (_scrollY > _maxScroll) _scrollY = _maxScroll;
+                return;
+            }
+            int gpadX = 24, gpadY = 16, gap = 18;
+            int availW = Math.Max(HubCardItem.CardW, Width - gpadX * 2);
             int cols = Math.Max(1, (availW + gap) / (HubCardItem.CardW + gap));
             _cols = cols;
             int totalW = cols * HubCardItem.CardW + (cols - 1) * gap;
-            int startX = Math.Max(padX, (Width - totalW) / 2);
+            int startX = Math.Max(gpadX, (Width - totalW) / 2);
 
             for (int i = 0; i < _cards.Count; i++)
             {
@@ -655,11 +703,15 @@ namespace Ps3NativeHub
                 int col = i % cols;
                 _cards[i].Bounds = new Rectangle(
                     startX + col * (HubCardItem.CardW + gap),
-                    padY + row * (HubCardItem.CardH + gap),
+                    gpadY + row * (HubCardItem.CardH + gap),
                     HubCardItem.CardW, HubCardItem.CardH);
+                _cards[i].FavRect = new Rectangle(HubCardItem.CardW - 38, 10, 28, 28);
+                _cards[i].PlayRect = new Rectangle(12, HubCardItem.CardH - 42, 198, 30);
+                _cards[i].MenuRect = new Rectangle(216, HubCardItem.CardH - 42, 54, 30);
+                _cards[i].DirRect = new Rectangle(276, HubCardItem.CardH - 42, 34, 30);
             }
             int rows = (_cards.Count + cols - 1) / cols;
-            int contentH = padY * 2 + rows * HubCardItem.CardH + Math.Max(0, rows - 1) * gap;
+            int contentH = gpadY * 2 + rows * HubCardItem.CardH + Math.Max(0, rows - 1) * gap;
             _maxScroll = Math.Max(0, contentH - Height);
             if (_scrollY > _maxScroll) _scrollY = _maxScroll;
         }
@@ -875,13 +927,45 @@ namespace Ps3NativeHub
                 int dy = c.Bounds.Y - _scrollY;
                 if (dy + c.Bounds.Height < 0 || dy > Height) continue;
 
-                g.DrawImageUnscaled(c.BaseBmp, c.Bounds.X, dy);
-
                 bool isCardHover = (i == _hoverIdx) || (i == _selectedIdx);
-                var borderRect = new RectangleF(c.Bounds.X + 0.5f, dy + 0.5f, c.Bounds.Width - 1f, c.Bounds.Height - 1f);
-                using (var bp = Ps3Theme.RoundRect(borderRect, 14f))
-                using (var pen = new Pen(isCardHover ? c.Game.AccentB : Ps3Theme.Border, i == _selectedIdx ? 2f : (isCardHover ? 1.5f : 1f)))
-                    g.DrawPath(pen, bp);
+                if (ListMode)
+                {
+                    var rf = new RectangleF(c.Bounds.X + 0.5f, dy + 0.5f, c.Bounds.Width - 1f, c.Bounds.Height - 1f);
+                    using (var rp = Ps3Theme.RoundRect(rf, 12f))
+                    using (var bg = new SolidBrush(isCardHover ? Ps3Theme.CardHover : Ps3Theme.Card))
+                    using (var pen = new Pen(isCardHover ? c.Game.AccentB : Ps3Theme.Border, i == _selectedIdx ? 2f : (isCardHover ? 1.4f : 1f)))
+                    {
+                        g.FillPath(bg, rp);
+                        g.DrawPath(pen, rp);
+                    }
+                    // Accent bar
+                    using (var ab = new SolidBrush(c.Game.AccentA))
+                        g.FillRectangle(ab, c.Bounds.X + 1, dy + 12, 4, c.Bounds.Height - 24);
+                    // Initials badge
+                    var ir = new RectangleF(c.Bounds.X + 16, dy + 12, 38, 38);
+                    using (var ip = Ps3Theme.RoundRect(ir, 9f))
+                    using (var ibg = new LinearGradientBrush(ir, c.Game.AccentA, c.Game.AccentB, 45f))
+                        g.FillPath(ibg, ip);
+                    TextRenderer.DrawText(g, c.Game.Initials, _fontPlay, Rectangle.Round(ir), Color.White,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+
+                    int tx = c.Bounds.X + 66;
+                    int tw = Math.Max(120, c.Bounds.Width - 380);
+                    TextRenderer.DrawText(g, c.Game.Title, _fontPlay, new Rectangle(tx, dy + 11, tw, 22), Ps3Theme.Text,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                    string lm = string.Format("{0}  \u00B7  {1}", c.Game.Serial, c.StatusBadge);
+                    if (!string.IsNullOrEmpty(c.PlaytimeLabel)) lm += "  \u00B7  " + c.PlaytimeLabel;
+                    TextRenderer.DrawText(g, lm, _fontBtn, new Rectangle(tx, dy + 33, tw, 18), Ps3Theme.Muted,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                }
+                else
+                {
+                    g.DrawImageUnscaled(c.BaseBmp, c.Bounds.X, dy);
+                    var borderRect = new RectangleF(c.Bounds.X + 0.5f, dy + 0.5f, c.Bounds.Width - 1f, c.Bounds.Height - 1f);
+                    using (var bp = Ps3Theme.RoundRect(borderRect, 14f))
+                    using (var pen = new Pen(isCardHover ? c.Game.AccentB : Ps3Theme.Border, i == _selectedIdx ? 2f : (isCardHover ? 1.5f : 1f)))
+                        g.DrawPath(pen, bp);
+                }
 
                 var fr = new Rectangle(c.Bounds.X + c.FavRect.X, dy + c.FavRect.Y, c.FavRect.Width, c.FavRect.Height);
                 DrawCardButton(g, fr, c.IsFav ? "\u2605" : "\u2606", _fontFav,
@@ -1219,7 +1303,7 @@ namespace Ps3NativeHub
 
     internal sealed class HubForm : Form
     {
-        private const string AppVersion = "v1.2.0";
+        private const string AppVersion = "v1.3.0";
         private const string GhRepo = "RickyDzm/PS-3-NATIVE-PC";
 
         private readonly string _rootDir;
@@ -1252,7 +1336,7 @@ namespace Ps3NativeHub
             finally { Marshal.FreeHGlobal(buf); }
         }
 
-        private PillButton _btnAll, _btnFav, _btnInst, _btnCat, _btnUpd, _btnSort, _btnLang, _btnHubUpdate, _btnChangelog;
+        private PillButton _btnAll, _btnFav, _btnInst, _btnCat, _btnUpd, _btnSort, _btnView, _btnLang, _btnHubUpdate, _btnChangelog;
         private Label _subLbl, _statGames, _statDiscs, _statTime, _statSaves, _statBackend, _statGamepad;
         private Panel _heroPanel;
         private Label _heroTitle, _heroMeta;
@@ -1279,10 +1363,14 @@ namespace Ps3NativeHub
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
 
             LoadState();
+            Ps3Theme.ApplyAccentTheme(_state.accentTheme);
             LoadLogo();
             BuildUi();
             RenderGames();
             KeyPreview = true;
+            AllowDrop = true;
+            DragEnter += (s, e) => { if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect = DragDropEffects.Copy; };
+            DragDrop += OnHubDragDrop;
             Shown += (s, e) =>
             {
                 CleanupOldExecutable();
@@ -1359,6 +1447,8 @@ namespace Ps3NativeHub
             if (_state.stats == null) _state.stats = new Dictionary<string, GamePlayStat>(StringComparer.OrdinalIgnoreCase);
             if (string.IsNullOrEmpty(_state.language)) _state.language = "id";
             if (string.IsNullOrEmpty(_state.sortBy)) _state.sortBy = "fav_az";
+            if (string.IsNullOrEmpty(_state.viewMode)) _state.viewMode = "grid";
+            if (string.IsNullOrEmpty(_state.accentTheme)) _state.accentTheme = "blue";
             if (string.IsNullOrEmpty(_state.defaultBackend)) _state.defaultBackend = "D3D12";
         }
 
@@ -1632,6 +1722,27 @@ namespace Ps3NativeHub
             _btnUpd = MakeTab("Update (0)", 500, 100, "update");
             bar.Controls.AddRange(new Control[] { _btnAll, _btnFav, _btnInst, _btnCat, _btnUpd });
 
+            _btnView = new PillButton
+            {
+                Text = _state.viewMode == "list" ? "List" : "Grid",
+                FillA = Ps3Theme.Card,
+                FillB = Ps3Theme.Card,
+                BorderColor = Ps3Theme.Border,
+                Size = new Size(64, 30),
+                Location = new Point(ClientSize.Width - 262, 12),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            _btnView.Click += (s, e) =>
+            {
+                _state.viewMode = _state.viewMode == "list" ? "grid" : "list";
+                SaveState();
+                _btnView.Text = _state.viewMode == "list" ? "List" : "Grid";
+                _grid.ListMode = _state.viewMode == "list";
+                RenderGames();
+                ShowToast(_grid.ListMode ? T("Mode List aktif", "List view active") : T("Mode Grid aktif", "Grid view active"));
+            };
+            bar.Controls.Add(_btnView);
+
             _btnSort = new PillButton
             {
                 Text = SortButtonLabel(),
@@ -1711,6 +1822,7 @@ namespace Ps3NativeHub
             {
                 Dock = DockStyle.Fill,
                 BackColor = Ps3Theme.Bg,
+                ListMode = _state.viewMode == "list",
                 Translate = T,
                 OnEmptyScan = () => ScanDiscFolder(),
                 OnEmptyOpenGames = () => { try { Process.Start("explorer.exe", _gamesDir); } catch { } },
@@ -2153,6 +2265,134 @@ namespace Ps3NativeHub
             catch (Exception ex) { ShowInfoPopup("Error", ex.Message); }
         }
 
+        private static string FormatSize(long bytes)
+        {
+            if (bytes >= 1073741824L) return string.Format("{0:0.00} GB", bytes / 1073741824.0);
+            if (bytes >= 1048576L) return string.Format("{0:0.0} MB", bytes / 1048576.0);
+            if (bytes >= 1024L) return string.Format("{0:0.0} KB", bytes / 1024.0);
+            return bytes + " B";
+        }
+
+        private static long GetFolderSize(string dir)
+        {
+            long sum = 0;
+            try
+            {
+                if (!Directory.Exists(dir)) return 0;
+                foreach (var fp in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
+                    try { sum += new FileInfo(fp).Length; } catch { }
+            }
+            catch { }
+            return sum;
+        }
+
+        private void OnHubDragDrop(object sender, DragEventArgs e)
+        {
+            try
+            {
+                var paths = e.Data.GetData(DataFormats.FileDrop) as string[];
+                if (paths == null || paths.Length == 0) return;
+                int linked = 0;
+                foreach (var p in paths)
+                {
+                    SfoInfo info = null;
+                    string targetPath = p;
+                    if (Directory.Exists(p))
+                    {
+                        string s1 = Path.Combine(p, "PARAM.SFO");
+                        string s2 = Path.Combine(p, "PS3_GAME", "PARAM.SFO");
+                        if (File.Exists(s1)) info = ParamSfoReader.TryRead(s1);
+                        else if (File.Exists(s2)) { info = ParamSfoReader.TryRead(s2); targetPath = Path.Combine(p, "PS3_GAME"); }
+                    }
+                    else if (File.Exists(p) && Path.GetFileName(p).Equals("PARAM.SFO", StringComparison.OrdinalIgnoreCase))
+                    {
+                        info = ParamSfoReader.TryRead(p);
+                        targetPath = Path.GetDirectoryName(p);
+                    }
+                    if (info != null && !string.IsNullOrEmpty(info.TitleId))
+                    {
+                        foreach (var dir in Directory.GetDirectories(_gamesDir))
+                        {
+                            string gp = Path.Combine(dir, "game.json");
+                            if (!File.Exists(gp)) continue;
+                            var m = _json.Deserialize<HubGameManifest>(File.ReadAllText(gp, Encoding.UTF8));
+                            if (m != null && string.Equals(m.serial, info.TitleId, StringComparison.OrdinalIgnoreCase))
+                            {
+                                m.defaultDisc = targetPath;
+                                File.WriteAllText(gp, _json.Serialize(m), new UTF8Encoding(false));
+                                linked++;
+                            }
+                        }
+                        if (linked == 0) ShowInfoPopup("Drag & Drop", string.Format("Terdeteksi: {0} [{1}]\nBelum ada port game cocok di Games\\.", info.Title ?? "?", info.TitleId));
+                    }
+                    else
+                    {
+                        string fnKey = NormalizeKey(Path.GetFileNameWithoutExtension(p));
+                        foreach (var dir in Directory.GetDirectories(_gamesDir))
+                        {
+                            string gp = Path.Combine(dir, "game.json");
+                            if (!File.Exists(gp)) continue;
+                            var m = _json.Deserialize<HubGameManifest>(File.ReadAllText(gp, Encoding.UTF8));
+                            string nameKey = NormalizeKey(Path.GetFileName(dir));
+                            if (m != null && fnKey.Length >= 4 && (fnKey == nameKey || fnKey.Contains(nameKey)))
+                            {
+                                m.defaultDisc = targetPath;
+                                File.WriteAllText(gp, _json.Serialize(m), new UTF8Encoding(false));
+                                linked++;
+                            }
+                        }
+                    }
+                }
+                if (linked > 0) { RenderGames(); ShowToast(string.Format(T("{0} game berhasil dihubungkan!", "{0} game(s) linked!"), linked)); }
+            }
+            catch (Exception ex) { ShowInfoPopup("Drag & Drop", ex.Message); }
+        }
+
+        private void ShowScreenshotGallery(CatalogGame g)
+        {
+            string shotDir = Path.Combine(_gamesDir, g.FolderName, "shots");
+            var imgs = new List<string>();
+            if (Directory.Exists(shotDir))
+            {
+                foreach (var ext in new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp" })
+                    imgs.AddRange(Directory.GetFiles(shotDir, ext));
+            }
+            if (imgs.Count == 0)
+            {
+                ShowInfoPopup(T("Galeri Screenshot", "Screenshot Gallery"),
+                    T("Belum ada screenshot di folder:\n", "No screenshots found yet in:\n") + shotDir);
+                return;
+            }
+            int idx = 0;
+            var dlg = CreateDarkModal(760, 520, Ps3Theme.AccentBright);
+            var titleLbl = new Label
+            {
+                Location = new Point(24, 18), Size = new Size(650, 24),
+                Font = new Font("Segoe UI", 11.5f, FontStyle.Bold), ForeColor = Ps3Theme.Text, UseMnemonic = false
+            };
+            var pic = new PictureBox
+            {
+                Location = new Point(24, 52), Size = new Size(712, 400),
+                SizeMode = PictureBoxSizeMode.Zoom, BackColor = Ps3Theme.Bg
+            };
+            Action loadCur = () =>
+            {
+                if (pic.Image != null) { pic.Image.Dispose(); pic.Image = null; }
+                try { using (var fs = new FileStream(imgs[idx], FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) using (var t = Image.FromStream(fs)) pic.Image = new Bitmap(t); } catch { }
+                titleLbl.Text = string.Format("{0}  ({1}/{2})  -  {3}", g.Title, idx + 1, imgs.Count, Path.GetFileName(imgs[idx]));
+            };
+            loadCur();
+            var btnPrev = new PillButton { Text = "\u25C0  Prev", Location = new Point(24, 466), Size = new Size(104, 34) };
+            var btnNext = new PillButton { Text = "Next  \u25B6", Location = new Point(136, 466), Size = new Size(104, 34) };
+            var btnOpen = new PillButton { Text = T("Buka Folder", "Open Folder"), Location = new Point(606, 466), Size = new Size(130, 34) };
+            btnPrev.Click += (s, e) => { idx = (idx - 1 + imgs.Count) % imgs.Count; loadCur(); };
+            btnNext.Click += (s, e) => { idx = (idx + 1) % imgs.Count; loadCur(); };
+            btnOpen.Click += (s, e) => { try { Process.Start("explorer.exe", shotDir); } catch { } };
+            dlg.FormClosed += (s, e) => { if (pic.Image != null) pic.Image.Dispose(); };
+            dlg.Controls.AddRange(new Control[] { titleLbl, pic, btnPrev, btnNext, btnOpen });
+            dlg.ShowDialog(this);
+        }
+
         private void ShowCardContextMenu(CatalogGame g, Point screenPt)
         {
             var menu = new ContextMenuStrip
@@ -2177,15 +2417,17 @@ namespace Ps3NativeHub
                 Directory.CreateDirectory(sv);
                 try { Process.Start("explorer.exe", sv); } catch { }
             });
+            menu.Items.Add(T("Galeri Screenshot", "Screenshot Gallery"), null, (s, e) => ShowScreenshotGallery(g));
             menu.Items.Add(T("Verifikasi File", "Verify Files"), null, (s, e) =>
             {
                 string dir = Path.Combine(_gamesDir, g.FolderName);
                 bool hasJson = File.Exists(Path.Combine(dir, "game.json"));
                 bool hasBanner = File.Exists(Path.Combine(dir, "game", "banner.jpg")) || File.Exists(Path.Combine(dir, "game", "banner.png"));
                 bool hasIco = File.Exists(Path.Combine(dir, "game", "icon.ico"));
+                long sz = GetFolderSize(dir);
                 ShowInfoPopup(T("Verifikasi File", "File Verification"),
-                    string.Format("{0}\ngame.json: {1}\nRunner/Launcher: {2}\nDisc/Folder: {3}\nBanner: {4}  |  Icon: {5}",
-                        g.Title, hasJson ? "OK" : "-", g.IsInstalled ? "OK" : "-", g.HasDisc ? "OK" : "-", hasBanner ? "OK" : "-", hasIco ? "OK" : "-"));
+                    string.Format("{0}\nUkuran Folder: {1}\ngame.json: {2}  |  Runner: {3}  |  Disc: {4}\nBanner: {5}  |  Icon: {6}",
+                        g.Title, FormatSize(sz), hasJson ? "OK" : "-", g.IsInstalled ? "OK" : "-", g.HasDisc ? "OK" : "-", hasBanner ? "OK" : "-", hasIco ? "OK" : "-"));
             });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(T("Hapus Game (Simpan Save)", "Uninstall (Keep Saves)"), null, (s, e) =>
@@ -2389,9 +2631,17 @@ namespace Ps3NativeHub
             bool hasVcRt = File.Exists(Path.Combine(sys32, "vcruntime140_1.dll")) || File.Exists(Path.Combine(sys32, "vcruntime140.dll"));
 
             string selectedBackend = _state.defaultBackend == "Vulkan" ? "Vulkan" : "D3D12";
+            string selectedTheme = string.IsNullOrEmpty(_state.accentTheme) ? "blue" : _state.accentTheme;
             bool autoCheck = _state.autoCheckUpdates != false;
+            string freeDisk = "-";
+            try
+            {
+                var di = new DriveInfo(Path.GetPathRoot(_rootDir));
+                freeDisk = FormatSize(di.AvailableFreeSpace) + " / " + FormatSize(di.TotalSize);
+            }
+            catch { }
 
-            var dlg = CreateDarkModal(480, 382, Ps3Theme.AccentBright);
+            var dlg = CreateDarkModal(480, 488, Ps3Theme.AccentBright);
 
             var badge = new Label { Location = new Point(24, 22), Size = new Size(40, 40), BackColor = Color.Transparent };
             badge.Paint += (s, e) =>
@@ -2489,7 +2739,43 @@ namespace Ps3NativeHub
             dlg.Controls.Add(btnAutoOff);
 
             // PC Prerequisites status card
-            var statusCard = new Panel { Location = new Point(24, 218), Size = new Size(432, 86), BackColor = Color.Transparent };
+            // Accent Theme selector
+            dlg.Controls.Add(new Label
+            {
+                Text = T("TEMA AKSEN HUB", "HUB ACCENT THEME"),
+                Location = new Point(26, 214),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 7.4f, FontStyle.Bold),
+                ForeColor = Ps3Theme.Muted,
+                UseMnemonic = false
+            });
+            var btnThBlue = new PillButton { Text = "Obsidian Blue", Location = new Point(24, 234), Size = new Size(138, 30) };
+            var btnThGraph = new PillButton { Text = "Graphite", Location = new Point(170, 234), Size = new Size(138, 30) };
+            var btnThPurp = new PillButton { Text = "Midnight Purple", Location = new Point(316, 234), Size = new Size(140, 30) };
+            Action syncThemeUi = () =>
+            {
+                bool b = selectedTheme == "blue", gr = selectedTheme == "graphite", pu = selectedTheme == "purple";
+                btnThBlue.FillA = b ? Color.FromArgb(0, 92, 208) : Ps3Theme.Surface;
+                btnThBlue.FillB = b ? Color.FromArgb(0, 156, 255) : Ps3Theme.Surface;
+                btnThBlue.ForeColor = b ? Color.White : Ps3Theme.Muted;
+                btnThBlue.ShowBorder = !b;
+                btnThGraph.FillA = gr ? Color.FromArgb(62, 74, 96) : Ps3Theme.Surface;
+                btnThGraph.FillB = gr ? Color.FromArgb(108, 126, 156) : Ps3Theme.Surface;
+                btnThGraph.ForeColor = gr ? Color.White : Ps3Theme.Muted;
+                btnThGraph.ShowBorder = !gr;
+                btnThPurp.FillA = pu ? Color.FromArgb(92, 52, 192) : Ps3Theme.Surface;
+                btnThPurp.FillB = pu ? Color.FromArgb(142, 88, 248) : Ps3Theme.Surface;
+                btnThPurp.ForeColor = pu ? Color.White : Ps3Theme.Muted;
+                btnThPurp.ShowBorder = !pu;
+                btnThBlue.Invalidate(); btnThGraph.Invalidate(); btnThPurp.Invalidate();
+            };
+            btnThBlue.Click += (s, e) => { selectedTheme = "blue"; syncThemeUi(); };
+            btnThGraph.Click += (s, e) => { selectedTheme = "graphite"; syncThemeUi(); };
+            btnThPurp.Click += (s, e) => { selectedTheme = "purple"; syncThemeUi(); };
+            syncThemeUi();
+            dlg.Controls.AddRange(new Control[] { btnThBlue, btnThGraph, btnThPurp });
+
+            var statusCard = new Panel { Location = new Point(24, 276), Size = new Size(432, 96), BackColor = Color.Transparent };
             statusCard.Paint += (s, e) =>
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
@@ -2505,7 +2791,7 @@ namespace Ps3NativeHub
             statusCard.Controls.Add(new Label
             {
                 Text = string.Format("Engine ps3recomp_runtime.lib:  {0}", rtOk ? "OK \u2713" : T("Belum ditemukan", "Not found")),
-                Location = new Point(16, 12),
+                Location = new Point(16, 10),
                 Size = new Size(400, 18),
                 ForeColor = rtOk ? Ps3Theme.Ok : Ps3Theme.Warn,
                 BackColor = Ps3Theme.Surface,
@@ -2518,7 +2804,7 @@ namespace Ps3NativeHub
                     hasD3d12 ? "OK \u2713" : "-",
                     hasVulkan ? "OK \u2713" : "-",
                     hasVcRt ? "OK \u2713" : "-"),
-                Location = new Point(16, 35),
+                Location = new Point(16, 32),
                 Size = new Size(400, 18),
                 ForeColor = (hasD3d12 && hasVcRt) ? Ps3Theme.AccentBright : Ps3Theme.Warn,
                 BackColor = Ps3Theme.Surface,
@@ -2527,9 +2813,19 @@ namespace Ps3NativeHub
             });
             statusCard.Controls.Add(new Label
             {
+                Text = string.Format(T("Sisa Disk: {0}", "Free Disk: {0}"), freeDisk),
+                Location = new Point(16, 52),
+                Size = new Size(400, 18),
+                ForeColor = Ps3Theme.Gold,
+                BackColor = Ps3Theme.Surface,
+                Font = new Font("Segoe UI", 8.1f, FontStyle.Bold),
+                UseMnemonic = false
+            });
+            statusCard.Controls.Add(new Label
+            {
                 Text = string.Format(T("Folder PS3 terakhir: {0}", "Last PS3 folder: {0}"),
                     string.IsNullOrEmpty(_state.lastDiscDir) ? "-" : _state.lastDiscDir),
-                Location = new Point(16, 57),
+                Location = new Point(16, 72),
                 Size = new Size(400, 18),
                 ForeColor = Ps3Theme.Muted,
                 BackColor = Ps3Theme.Surface,
@@ -2538,10 +2834,45 @@ namespace Ps3NativeHub
             });
             dlg.Controls.Add(statusCard);
 
+            var btnExport = new PillButton { Text = T("Export Profil", "Export Profile"), Location = new Point(24, 386), Size = new Size(210, 32) };
+            var btnImport = new PillButton { Text = T("Import Profil", "Import Profile"), Location = new Point(246, 386), Size = new Size(210, 32) };
+            btnExport.Click += (s, e) =>
+            {
+                using (var sfd = new SaveFileDialog { Filter = "JSON (*.json)|*.json", FileName = "ps3-hub-profile.json" })
+                {
+                    if (sfd.ShowDialog(dlg) != DialogResult.OK) return;
+                    try { File.WriteAllText(sfd.FileName, _json.Serialize(_state), new UTF8Encoding(false)); ShowToast(T("Profil diexport!", "Profile exported!")); }
+                    catch (Exception ex) { ShowInfoPopup("Error", ex.Message); }
+                }
+            };
+            btnImport.Click += (s, e) =>
+            {
+                using (var ofd = new OpenFileDialog { Filter = "JSON (*.json)|*.json" })
+                {
+                    if (ofd.ShowDialog(dlg) != DialogResult.OK) return;
+                    try
+                    {
+                        var st = _json.Deserialize<HubUserState>(File.ReadAllText(ofd.FileName, Encoding.UTF8));
+                        if (st != null)
+                        {
+                            _state = st;
+                            if (_state.stats == null) _state.stats = new Dictionary<string, GamePlayStat>(StringComparer.OrdinalIgnoreCase);
+                            SaveState();
+                            Ps3Theme.ApplyAccentTheme(_state.accentTheme);
+                            RenderGames();
+                            dlg.Close();
+                            ShowToast(T("Profil diimport!", "Profile imported!"));
+                        }
+                    }
+                    catch (Exception ex) { ShowInfoPopup("Error", ex.Message); }
+                }
+            };
+            dlg.Controls.AddRange(new Control[] { btnExport, btnImport });
+
             var btnCancel = new PillButton
             {
                 Text = T("Batal", "Cancel"),
-                Location = new Point(24, 324),
+                Location = new Point(24, 434),
                 Size = new Size(124, 36)
             };
             btnCancel.Click += (s, e) => dlg.Close();
@@ -2551,14 +2882,17 @@ namespace Ps3NativeHub
                 FillA = Ps3Theme.AccentDeep,
                 FillB = Ps3Theme.Accent,
                 ShowBorder = false,
-                Location = new Point(316, 324),
+                Location = new Point(316, 434),
                 Size = new Size(140, 36)
             };
             btnSave.Click += (s, e) =>
             {
                 _state.defaultBackend = selectedBackend;
                 _state.autoCheckUpdates = autoCheck;
+                _state.accentTheme = selectedTheme;
+                Ps3Theme.ApplyAccentTheme(_state.accentTheme);
                 SaveState();
+                Invalidate(true);
                 RenderGames();
                 dlg.Close();
                 ShowToast(T("Pengaturan disimpan!", "Settings saved!"));
@@ -3046,6 +3380,27 @@ namespace Ps3NativeHub
                             {
                                 string dstDir = Path.Combine(_gamesDir, item.FolderName);
                                 Directory.CreateDirectory(dstDir);
+                                // Auto-backup saves before applying game update
+                                string svDir = Path.Combine(dstDir, "saves");
+                                if (Directory.Exists(svDir))
+                                {
+                                    var svFiles = Directory.GetFiles(svDir, "*", SearchOption.AllDirectories);
+                                    if (svFiles.Length > 0)
+                                    {
+                                        try
+                                        {
+                                            string bDir = Path.Combine(_rootDir, "Backups");
+                                            Directory.CreateDirectory(bDir);
+                                            string bz = Path.Combine(bDir, item.Slug + "-preupdate-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip");
+                                            using (var zf = ZipFile.Open(bz, ZipArchiveMode.Create))
+                                            {
+                                                foreach (var sf in svFiles)
+                                                    zf.CreateEntryFromFile(sf, sf.Substring(svDir.Length).TrimStart('\\', '/').Replace('\\', '/'), CompressionLevel.Optimal);
+                                            }
+                                        }
+                                        catch { }
+                                    }
+                                }
                                 foreach (var fp in Directory.GetFiles(exDir, "*", SearchOption.AllDirectories))
                                 {
                                     string rel = fp.Substring(exDir.Length).TrimStart('\\', '/');
@@ -3211,7 +3566,17 @@ namespace Ps3NativeHub
         {
             string history = string.Join("\n", new[]
             {
-                "[HUB] v1.2.0 (Terbaru)",
+                "[HUB] v1.3.0 (Terbaru)",
+                "- Toggle tampilan Grid / List di samping tombol Urut",
+                "- Drag & Drop folder PS3_GAME, PARAM.SFO, .iso atau .pkg langsung ke jendela Hub",
+                "- Auto-backup folder saves ke Backups\\ otomatis sebelum update game",
+                "- Info ukuran folder game di Verifikasi File & sisa ruang disk di Settings",
+                "- Export & Import profil Hub (.json) di modal Settings",
+                "- Galeri Screenshot per game (folder shots\\) dari menu klik kanan",
+                "- Pilihan Tema Aksen Hub (Obsidian Blue, Graphite, Midnight Purple) di Settings",
+                "",
+                "────────────────────",
+                "[HUB] v1.2.0",
                 "- Tab Katalog + tombol Install game langsung dari GitHub Releases",
                 "- Hero Spotlight 'Lanjutkan Bermain' di atas daftar game",
                 "- Menu klik kanan kartu game (Mainkan, Launcher, Shortcut Desktop, Save Folder, Verifikasi File, Uninstall simpan save)",

@@ -2,6 +2,15 @@
 
 Riwayat lengkap seluruh pembaruan **PS3 Native PC Hub** dari rilis awal hingga versi terbaru.
 
+## v1.3.0
+- Toggle tampilan **Grid / List** di samping tombol **Urut**
+- **Drag & Drop** folder `PS3_GAME`, `PARAM.SFO`, `.iso`, atau `.pkg` langsung ke jendela Hub
+- **Auto-backup** folder `saves\` ke `Backups\` otomatis sebelum update game
+- Info **ukuran folder game** di Verifikasi File & **sisa ruang disk** di **Settings**
+- **Export & Import** profil Hub (`.json`) di modal **Settings**
+- **Galeri Screenshot** per game (folder `shots\`) dari menu klik kanan
+- Pilihan **Tema Aksen Hub** (*Obsidian Blue*, *Graphite*, *Midnight Purple*) di **Settings**
+
 ## v1.2.0
 - Tab **Katalog** + tombol **Install** game langsung dari GitHub Releases
 - **Hero Spotlight** *"Lanjutkan Bermain"* di atas daftar game
