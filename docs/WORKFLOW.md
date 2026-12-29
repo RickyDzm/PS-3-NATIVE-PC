@@ -97,7 +97,7 @@ Isi folder game:
 - `bin\` — executable native hasil compile (`ps3run.exe`) & DLL runtime
 - `game\` — `banner.jpg`, `icon.ico`, `creator_logo.png`, `cheats.cht`, `cheats_disabled.txt`, serta data/konfigurasi port
 - `saves\` — folder kosong (jangan diikutkan ke dalam ZIP)
-- `game.json` — manifest launcher (`title`, `serial`, `runner`, `launcher`, `gameDir`, `memcardDir`, dll.)
+- `game.json` — manifest launcher (`title`, `serial`, `runner`, `launcher`, `gameDir`, `savesDir`, dll.)
 - `<Nama Game> Launcher.exe` — dicompile oleh `publish_update.ps1`
 
 Tanam ikon ke runner:

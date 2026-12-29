@@ -19,14 +19,14 @@ namespace Ps3NativeLauncher
         public string runner { get; set; }
         public string launcher { get; set; }
         public string gameDir { get; set; }
-        public string memcardDir { get; set; }
+        public string savesDir { get; set; }
         public string defaultDisc { get; set; }
         public string biosMode { get; set; }
         public bool defaultWidescreen { get; set; }
         public bool defaultFullscreen { get; set; }
         public int defaultScale { get; set; }
-        public bool defaultPgxp { get; set; }
-        public bool defaultFastCd { get; set; }
+        public bool defaultSpuInterp { get; set; }
+        public bool defaultDiagLog { get; set; }
         public string defaultFilter { get; set; }
         public string defaultBackend { get; set; }
         public string defaultController { get; set; }
@@ -38,8 +38,8 @@ namespace Ps3NativeLauncher
         public bool widescreen { get; set; }
         public bool fullscreen { get; set; }
         public int scale { get; set; }
-        public bool pgxp { get; set; }
-        public bool fastCd { get; set; }
+        public bool spuInterp { get; set; }
+        public bool diagLog { get; set; }
         public bool audioEnabled { get; set; }
         public string filter { get; set; }
         public string backend { get; set; }
@@ -98,31 +98,10 @@ namespace Ps3NativeLauncher
             bool pill = true;
             Color heading = Blend(a, Color.White, 0.35f);
 
-            if (t.Contains("bakusou") || s.Contains("01489") || t.Contains("digimon") || t.Contains("pepsiman") || t.Contains("scooby") || t.Contains("crash bandicoot 2"))
-            { font = "Bahnschrift"; rad = 5f; pill = false; }
-            else if (t.Contains("harvest moon") || t.Contains("mickey") || t.Contains("dalmatians"))
-            { font = "Georgia"; rad = 10f; pill = true; }
-            else if (t.Contains("pac-man"))
-            { font = "Bahnschrift"; rad = 10f; pill = true; }
+            if (t.Contains("ben 10"))
+            { font = "Bahnschrift"; rad = 8f; pill = true; heading = Color.FromArgb(110, 231, 183); }
             else
-            { font = "Trebuchet MS"; rad = 9f; pill = true; }
-
-            if (t.Contains("chicken") || t.Contains("crash bandicoot") || t.Contains("sheep raider") || t.Contains("toy story") || t.Contains("bugs bunny"))
-                heading = Color.FromArgb(252, 211, 77); // warm gold accent fitting adventure games
-            else if (t.Contains("harvest moon"))
-                heading = Color.FromArgb(253, 230, 138);
-            else if (t.Contains("tomba"))
-                heading = Color.FromArgb(249, 168, 212);
-            else if (t.Contains("pepsiman") || t.Contains("bakusou") || t.Contains("digimon"))
-                heading = Color.FromArgb(96, 196, 255);
-            else if (t.Contains("scooby") || t.Contains("hugo"))
-                heading = Color.FromArgb(110, 231, 183);
-            else if (t.Contains("lilo"))
-                heading = Color.FromArgb(103, 232, 249);
-            else if (t.Contains("bug's life"))
-                heading = Color.FromArgb(190, 242, 100);
-            else if (t.Contains("dalmatians") || t.Contains("mickey"))
-                heading = Color.FromArgb(252, 165, 165);
+            { font = "Segoe UI"; rad = 10f; pill = true; heading = Color.FromArgb(110, 185, 255); }
 
             Color bg = Blend(Color.FromArgb(10, 13, 22), a, 0.06f);
             Color card = Blend(Color.FromArgb(17, 22, 36), a, 0.07f);
@@ -160,31 +139,9 @@ namespace Ps3NativeLauncher
         {
             string t = (title ?? "").ToLowerInvariant();
             string s = (serial ?? "").ToUpperInvariant();
-            if (t.Contains("bakusou") || s.Contains("01489")) { a = Color.FromArgb(30, 144, 255); b = Color.FromArgb(255, 82, 82); initials = "BK"; return; }
-            if (t.Contains("lost in time") || s.Contains("00838")) { a = Color.FromArgb(255, 138, 0); b = Color.FromArgb(90, 168, 255); initials = "BB"; return; }
-            if (t.Contains("time busters") || s.Contains("01144")) { a = Color.FromArgb(255, 108, 40); b = Color.FromArgb(148, 86, 255); initials = "BT"; return; }
-            if (t.Contains("chicken run") || s.Contains("01304")) { a = Color.FromArgb(238, 174, 38); b = Color.FromArgb(228, 92, 48); initials = "CR"; return; }
-            if (t.Contains("crash bandicoot 2") || s.Contains("94154")) { a = Color.FromArgb(255, 118, 24); b = Color.FromArgb(62, 168, 245); initials = "C2"; return; }
-            if (t.Contains("warped") || s.Contains("94244")) { a = Color.FromArgb(245, 92, 34); b = Color.FromArgb(252, 198, 48); initials = "C3"; return; }
-            if (t.Contains("crash bash") || s.Contains("94570")) { a = Color.FromArgb(250, 148, 22); b = Color.FromArgb(196, 62, 232); initials = "CB"; return; }
-            if (t.Contains("crash bandicoot") || s.Contains("94900")) { a = Color.FromArgb(255, 106, 24); b = Color.FromArgb(72, 214, 118); initials = "C1"; return; }
-            if (t.Contains("digimon") || s.Contains("01404")) { a = Color.FromArgb(255, 128, 0); b = Color.FromArgb(46, 178, 255); initials = "DG"; return; }
-            if (t.Contains("bug's life") || s.Contains("94288")) { a = Color.FromArgb(52, 206, 98); b = Color.FromArgb(164, 218, 56); initials = "BL"; return; }
-            if (t.Contains("toy story") || s.Contains("00893")) { a = Color.FromArgb(46, 162, 255); b = Color.FromArgb(250, 204, 48); initials = "TS"; return; }
-            if (t.Contains("102 dalmatians") || s.Contains("01152")) { a = Color.FromArgb(236, 72, 92); b = Color.FromArgb(164, 178, 204); initials = "102"; return; }
-            if (t.Contains("donald duck") || s.Contains("01242")) { a = Color.FromArgb(36, 144, 255); b = Color.FromArgb(255, 196, 48); initials = "DD"; return; }
-            if (t.Contains("lilo") || s.Contains("94646")) { a = Color.FromArgb(0, 184, 244); b = Color.FromArgb(255, 96, 128); initials = "LS"; return; }
-            if (t.Contains("harvest moon") || s.Contains("01115")) { a = Color.FromArgb(66, 204, 118); b = Color.FromArgb(245, 192, 66); initials = "HM"; return; }
-            if (t.Contains("hugo") || s.Contains("01805")) { a = Color.FromArgb(56, 194, 128); b = Color.FromArgb(118, 134, 255); initials = "H2"; return; }
-            if (t.Contains("sheep raider") || s.Contains("01369")) { a = Color.FromArgb(232, 164, 46); b = Color.FromArgb(98, 188, 92); initials = "SR"; return; }
-            if (t.Contains("mickey") || s.Contains("00163")) { a = Color.FromArgb(238, 68, 68); b = Color.FromArgb(252, 196, 56); initials = "MK"; return; }
-            if (t.Contains("pac-man") || s.Contains("00439")) { a = Color.FromArgb(255, 204, 24); b = Color.FromArgb(255, 112, 32); initials = "PM"; return; }
-            if (t.Contains("pepsiman") || s.Contains("01762")) { a = Color.FromArgb(24, 124, 255); b = Color.FromArgb(240, 62, 74); initials = "PS"; return; }
-            if (t.Contains("scooby") || s.Contains("01396")) { a = Color.FromArgb(46, 212, 152); b = Color.FromArgb(132, 108, 255); initials = "SD"; return; }
-            if (t.Contains("tomba! 2") || s.Contains("94454")) { a = Color.FromArgb(255, 82, 148); b = Color.FromArgb(52, 192, 248); initials = "T2"; return; }
-            if (t.Contains("tomba") || s.Contains("94236")) { a = Color.FromArgb(255, 68, 142); b = Color.FromArgb(255, 174, 48); initials = "T1"; return; }
+            if (t.Contains("ben 10") || s.Contains("BLUS31017")) { a = Color.FromArgb(34, 197, 94); b = Color.FromArgb(56, 189, 248); initials = "B10"; return; }
             a = Color.FromArgb(68, 148, 255); b = Color.FromArgb(245, 196, 81);
-            initials = title.Length >= 2 ? title.Substring(0, 2).ToUpperInvariant() : "PS";
+            initials = title.Length >= 2 ? title.Substring(0, 2).ToUpperInvariant() : "PS3";
         }
     }
 
@@ -425,22 +382,6 @@ namespace Ps3NativeLauncher
             foreach (char ch in s.ToUpperInvariant()) if (char.IsLetterOrDigit(ch)) sb.Append(ch);
             return sb.ToString();
         }
-        private static string ResolveCueBin(string cuePath)
-        {
-            try
-            {
-                string dir = Path.GetDirectoryName(cuePath) ?? "";
-                foreach (string line in File.ReadAllLines(cuePath))
-                {
-                    var m = Regex.Match(line, "FILE\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase);
-                    if (m.Success) { string p = Path.Combine(dir, m.Groups[1].Value); if (File.Exists(p)) return p; }
-                }
-                string sib = Path.ChangeExtension(cuePath, ".bin");
-                if (File.Exists(sib)) return sib;
-            }
-            catch { }
-            return cuePath;
-        }
         public static string CheckEbootState(string ebootPath)
         {
             try
@@ -519,69 +460,13 @@ namespace Ps3NativeLauncher
                 if (fnMatch.Success) return fnMatch.Groups[1].Value.ToUpperInvariant();
             }
             catch { }
-            if (!File.Exists(discPath)) return null;
-            string dataPath = discPath.EndsWith(".cue", StringComparison.OrdinalIgnoreCase) ? ResolveCueBin(discPath) : discPath;
-            if (!File.Exists(dataPath)) return null;
-            try
-            {
-                using (var fs = new FileStream(dataPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-                {
-                    int[][] layouts = { new[] { 2352, 24 }, new[] { 2048, 0 }, new[] { 2352, 16 } };
-                    foreach (var lay in layouts)
-                    {
-                        int secSize = lay[0], dataOff = lay[1];
-                        long pvdPos = (long)16 * secSize + dataOff;
-                        if (pvdPos + 2048 > fs.Length) continue;
-                        fs.Position = pvdPos;
-                        byte[] pvd = new byte[2048];
-                        if (fs.Read(pvd, 0, 2048) < 2048) continue;
-                        if (Encoding.ASCII.GetString(pvd, 1, 5) != "CD001") continue;
-                        int rootLba = BitConverter.ToInt32(pvd, 156 + 2);
-                        int rootLen = BitConverter.ToInt32(pvd, 156 + 10);
-                        byte[] root = ReadBytes(fs, secSize, dataOff, rootLba, Math.Min(rootLen, 16384));
-                        int off = 0;
-                        while (off < root.Length)
-                        {
-                            int len = root[off];
-                            if (len == 0) { off = ((off / 2048) + 1) * 2048; continue; }
-                            if (off + len > root.Length) break;
-                            int nl = root[off + 32];
-                            if (nl > 0 && off + 33 + nl <= root.Length && Encoding.ASCII.GetString(root, off + 33, nl).StartsWith("SYSTEM.CNF", StringComparison.OrdinalIgnoreCase))
-                            {
-                                byte[] cnf = ReadBytes(fs, secSize, dataOff, BitConverter.ToInt32(root, off + 2), Math.Min(BitConverter.ToInt32(root, off + 10), 4096));
-                                var m = Regex.Match(Encoding.ASCII.GetString(cnf), @"(SLUS|SLES|SLPS|SCUS|SCES|SCPS|SLPM|SIPS)[_\-\.]?(\d{3})[\.]?(\d{2})", RegexOptions.IgnoreCase);
-                                if (m.Success) return m.Groups[1].Value.ToUpperInvariant() + "-" + m.Groups[2].Value + m.Groups[3].Value;
-                            }
-                            off += len;
-                        }
-                    }
-                }
-            }
-            catch { }
             return null;
-        }
-        private static byte[] ReadBytes(FileStream fs, int ss, int doff, int lba, int n)
-        {
-            byte[] res = new byte[Math.Max(0, n)];
-            int w = 0; byte[] buf = new byte[2048];
-            while (w < res.Length)
-            {
-                long pos = (long)lba * ss + doff;
-                if (pos + 2048 > fs.Length) break;
-                fs.Position = pos;
-                int got = fs.Read(buf, 0, 2048);
-                if (got <= 0) break;
-                int cp = Math.Min(got, res.Length - w);
-                Buffer.BlockCopy(buf, 0, res, w, cp);
-                w += cp; lba++;
-            }
-            return res;
         }
     }
 
     internal sealed class LauncherForm : Form
     {
-        private const string AppVersion = "v1.3.2";
+        private const string AppVersion = "v1.3.3";
         private readonly string _rootDir, _gameDir, _settingsPath;
         private readonly JavaScriptSerializer _json = new JavaScriptSerializer();
         private GameManifest _manifest;
@@ -596,7 +481,7 @@ namespace Ps3NativeLauncher
         private TextBox _discBox;
         private Label _discStatusLbl;
         private LDropdown _gpuBox, _scaleBox, _sharpBox, _biosBox, _ctrlBox, _fpsBox;
-        private LCheck _chkWide, _chkFull, _chkPgxp, _chkFastCd, _chkAudio;
+        private LCheck _chkWide, _chkFull, _chkSpuInterp, _chkDiagLog, _chkAudio;
         private CheckedListBox _cheatList;
         private readonly List<string> _cheatSections = new List<string>();
         private readonly Dictionary<string, List<Tuple<uint, uint, uint>>> _cheatCodes = new Dictionary<string, List<Tuple<uint, uint, uint>>>(StringComparer.OrdinalIgnoreCase);
@@ -645,7 +530,7 @@ namespace Ps3NativeLauncher
             string mp = Path.Combine(_rootDir, "game.json");
             if (File.Exists(mp)) { try { _manifest = _json.Deserialize<GameManifest>(File.ReadAllText(mp, Encoding.UTF8)); } catch { } }
             if (_manifest == null)
-                _manifest = new GameManifest { title = "PS3 Native Game", serial = "BLUS00000", runner = @"bin\ps3run.exe", gameDir = "game", memcardDir = "saves", defaultScale = 2, defaultFilter = "Sharp", defaultBackend = "D3D12 (Windows)", defaultController = "DualShock 3", biosMode = "LV2 HLE (ps3recomp)" };
+                _manifest = new GameManifest { title = "PS3 Native Game", serial = "BLUS00000", runner = @"bin\ps3run.exe", gameDir = "game", savesDir = "saves", defaultScale = 2, defaultFilter = "Sharp", defaultBackend = "D3D12 (Windows)", defaultController = "DualShock 3", biosMode = "LV2 HLE (ps3recomp)" };
         }
 
         private void LoadSettings()
@@ -658,8 +543,8 @@ namespace Ps3NativeLauncher
                     widescreen = _manifest.defaultWidescreen,
                     fullscreen = _manifest.defaultFullscreen,
                     scale = _manifest.defaultScale > 0 ? _manifest.defaultScale : 2,
-                    pgxp = _manifest.defaultPgxp,
-                    fastCd = _manifest.defaultFastCd,
+                    spuInterp = _manifest.defaultSpuInterp,
+                    diagLog = _manifest.defaultDiagLog,
                     audioEnabled = true,
                     filter = string.IsNullOrEmpty(_manifest.defaultFilter) ? "Sharp" : _manifest.defaultFilter,
                     backend = string.IsNullOrEmpty(_manifest.defaultBackend) ? "D3D12 (Windows)" : _manifest.defaultBackend,
@@ -683,8 +568,8 @@ namespace Ps3NativeLauncher
                 _settings.fpsMode = _fpsBox.SelectedText;
                 _settings.widescreen = _chkWide.Checked;
                 _settings.fullscreen = _chkFull.Checked;
-                _settings.pgxp = _chkPgxp.Checked;
-                _settings.fastCd = _chkFastCd.Checked;
+                _settings.spuInterp = _chkSpuInterp.Checked;
+                _settings.diagLog = _chkDiagLog.Checked;
                 _settings.audioEnabled = _chkAudio.Checked;
                 File.WriteAllText(_settingsPath, _json.Serialize(_settings), new UTF8Encoding(false));
             }
@@ -766,7 +651,7 @@ namespace Ps3NativeLauncher
             Font = new Font("Segoe UI", 9.0f);
             DoubleBuffered = true;
 
-            // Hero header matching PS2 Native Launcher
+            // Hero header matching PS3 Native Launcher
             var hero = new Panel { Location = new Point(0, 0), Size = new Size(ClientSize.Width, 162) };
             hero.Paint += (s, e) =>
             {
@@ -888,7 +773,7 @@ namespace Ps3NativeLauncher
             BuildCtrlPage();
             BuildCheatPage();
 
-            // Footer matching PS2 Native Launcher
+            // Footer matching PS3 Native Launcher
             var footer = new Panel { Dock = DockStyle.Bottom, Height = 86, BackColor = Color.FromArgb(14, 19, 32) };
             footer.Paint += (s, e) =>
             {
@@ -1026,8 +911,8 @@ namespace Ps3NativeLauncher
 
             _chkWide = AddChk(c2, "Layar Lebar (16:9)", 412, 125, _settings.widescreen, 155);
             _chkFull = AddChk(c2, "Layar Penuh (F11)", 580, 125, _settings.fullscreen, 165);
-            _chkPgxp = AddChk(c2, "SPU Job Interp", 18, 160, _settings.pgxp, 168);
-            _chkFastCd = AddChk(c2, "Log Diagnostik", 210, 160, _settings.fastCd, 155);
+            _chkSpuInterp = AddChk(c2, "SPU Job Interp", 18, 160, _settings.spuInterp, 168);
+            _chkDiagLog = AddChk(c2, "Log Diagnostik", 210, 160, _settings.diagLog, 155);
             _chkAudio = AddChk(c2, "Audio Aktif", 412, 160, _settings.audioEnabled, 130);
 
             // Card 3: Performance & Presets
@@ -1041,9 +926,9 @@ namespace Ps3NativeLauncher
             AddPresetBtn(c3, "Balanced 2x", 164, 98, () => { _scaleBox.SelectedIndex = 1; _fpsBox.SelectedIndex = 2; });
             AddPresetBtn(c3, "HD 3x", 270, 74, () => { _scaleBox.SelectedIndex = 2; _fpsBox.SelectedIndex = 1; });
             AddPresetBtn(c3, "4K 4x", 352, 74, () => { _scaleBox.SelectedIndex = 3; _fpsBox.SelectedIndex = 0; });
-            AddPresetBtn(c3, "High FPS", 434, 98, () => { _fpsBox.SelectedIndex = 0; _chkPgxp.Checked = true; });
+            AddPresetBtn(c3, "High FPS", 434, 98, () => { _fpsBox.SelectedIndex = 0; _chkSpuInterp.Checked = true; });
             var btnReset = new LPillBtn { Text = "Reset Grafis", Location = new Point(c3.Width - 132, 80), Size = new Size(112, 28), FillA = LTheme.Input, FillB = LTheme.Input, BorderColor = LTheme.BorderLight };
-            btnReset.Click += (s, e) => { _gpuBox.SelectedIndex = 0; _scaleBox.SelectedIndex = 1; _sharpBox.SelectedIndex = 0; _fpsBox.SelectedIndex = 0; _chkWide.Checked = false; _chkFull.Checked = false; _chkPgxp.Checked = true; _chkFastCd.Checked = false; _chkAudio.Checked = true; };
+            btnReset.Click += (s, e) => { _gpuBox.SelectedIndex = 0; _scaleBox.SelectedIndex = 1; _sharpBox.SelectedIndex = 0; _fpsBox.SelectedIndex = 0; _chkWide.Checked = false; _chkFull.Checked = false; _chkSpuInterp.Checked = true; _chkDiagLog.Checked = false; _chkAudio.Checked = true; };
             c3.Controls.Add(btnReset);
         }
 
@@ -1304,7 +1189,7 @@ namespace Ps3NativeLauncher
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-                // Left visual DualShock silhouette card
+                // Left visual DualShock 3 silhouette card
                 var padBox = new RectangleF(18, 42, 266, 240);
                 using (var pp = LTheme.RoundRect(padBox, 12f))
                 using (var pbg = new SolidBrush(Color.FromArgb(200, 12, 16, 28)))
@@ -1314,7 +1199,7 @@ namespace Ps3NativeLauncher
                     g.DrawPath(ppen, pp);
                 }
 
-                // Stylized DualShock controller centered inside padBox
+                // Stylized DualShock 3 controller centered inside padBox
                 float cx = padBox.X + padBox.Width / 2f;
                 float cy = padBox.Y + 118f;
                 // Shoulder bars L1, L2, R1, R2 (separated cleanly!)
@@ -1413,7 +1298,7 @@ namespace Ps3NativeLauncher
                     g.FillEllipse(dot, 20, 96, 8, 8);
                 using (var fn = new Font("Segoe UI", 8.6f))
                 using (var bn = new SolidBrush(LTheme.Muted))
-                    g.DrawString("Gamepad USB / Xbox / DualShock otomatis terdeteksi di dalam game — tidak perlu setting manual.", fn, bn, 34, 92);
+                    g.DrawString("Gamepad USB / Xbox / DualShock 3 otomatis terdeteksi di dalam game — tidak perlu setting manual.", fn, bn, 34, 92);
             };
         }
 
@@ -1681,7 +1566,7 @@ namespace Ps3NativeLauncher
                 MessageBox.Show(this, "EBOOT.elf tidak ditemukan di path game:\n" + (_settings.discPath ?? _manifest.defaultDisc), "Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            string savesDir = Path.Combine(_rootDir, string.IsNullOrEmpty(_manifest.memcardDir) ? "saves" : _manifest.memcardDir);
+            string savesDir = Path.Combine(_rootDir, string.IsNullOrEmpty(_manifest.savesDir) ? "saves" : _manifest.savesDir);
             Directory.CreateDirectory(savesDir);
 
             try
@@ -1699,8 +1584,8 @@ namespace Ps3NativeLauncher
                 else if (fpsTxt.StartsWith("120")) targetFps = "120";
                 else if (fpsTxt.StartsWith("60")) targetFps = "60";
                 psi.EnvironmentVariables["PS3_TARGET_FPS"] = targetFps;
-                psi.EnvironmentVariables["SPU_JOB_INTERP"] = (_chkPgxp == null || _chkPgxp.Checked) ? "1" : "0";
-                if (_chkFastCd != null && _chkFastCd.Checked)
+                psi.EnvironmentVariables["SPU_JOB_INTERP"] = (_chkSpuInterp == null || _chkSpuInterp.Checked) ? "1" : "0";
+                if (_chkDiagLog != null && _chkDiagLog.Checked)
                 {
                     psi.EnvironmentVariables["GCM_DRAINDBG"] = "1";
                     psi.EnvironmentVariables["FLIP_DBG"] = "1";

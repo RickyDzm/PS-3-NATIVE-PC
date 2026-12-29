@@ -36,7 +36,7 @@ Write-Host "=== Publishing PS3 Native PC $Version ===" -ForegroundColor Cyan
 
 # Daftarkan setiap port game PS3 di sini:
 $Games = @(
-    # @{ Slug = "tomba"; Base = "Tomba!"; Title = "Tomba! (USA) - Native PC Port $Version"; TagBase = "tomba"; Launcher = "Tomba! Launcher.exe" }
+    # @{ Slug = "ben-10-omniverse"; Base = "Ben 10 - Omniverse"; Title = "Ben 10: Omniverse (USA) - Native PC Port $Version"; TagBase = "ben10"; Launcher = "Ben 10 - Omniverse Launcher.exe" }
 )
 
 if (-not $SkipHub) {
@@ -116,7 +116,7 @@ foreach ($g in $Games) {
         $skipFiles = @(".hub_version.json", ".hub_self_version.json", ".hub_user_state.json", ".launcher_update_cache.json", "launcher_settings.json")
         Get-ChildItem -LiteralPath $srcRoot -Recurse -File | ForEach-Object {
             $rel = $_.FullName.Substring($srcRoot.Length).TrimStart('\', '/')
-            if ($rel -match '^(?i)(saves|memcards)([\\/]|$)') { return }
+            if ($rel -match '^(?i)saves([\\/]|$)') { return }
             if ($skipFiles -contains $_.Name.ToLowerInvariant()) { return }
             $entryName = "$($g.Base)/" + ($rel -replace '\\', '/')
             [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zNew, $_.FullName, $entryName, "Optimal") | Out-Null

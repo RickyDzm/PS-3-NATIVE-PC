@@ -23,7 +23,7 @@ namespace Ps3NativeHub
         public string runner { get; set; }
         public string launcher { get; set; }
         public string gameDir { get; set; }
-        public string memcardDir { get; set; }
+        public string savesDir { get; set; }
         public string defaultDisc { get; set; }
         public string defaultBackend { get; set; }
         public string appVersion { get; set; }
@@ -1303,7 +1303,7 @@ namespace Ps3NativeHub
 
     internal sealed class HubForm : Form
     {
-        private const string AppVersion = "v1.3.2";
+        private const string AppVersion = "v1.3.3";
         private const string GhRepo = "RickyDzm/PS-3-NATIVE-PC";
 
         private readonly string _rootDir;
@@ -3566,7 +3566,12 @@ namespace Ps3NativeHub
         {
             string history = string.Join("\n", new[]
             {
-                "[HUB] v1.3.2 (Terbaru)",
+                "[HUB] v1.3.3 (Terbaru)",
+                "- Hapus seluruh sisa kode, tema, parser ISO9660/CUE/SYSTEM.CNF, & nama properti warisan PS1/PS2 dari Launcher, Hub, dan script publish",
+                "- Jadikan Launcher & Hub 100% khusus PS3 Native PC (PARAM.SFO, BLUS/BLES/BLJM/BCUS/NPUB, DualShock 3, savesDir, spuInterp, diagLog)",
+                "",
+                "────────────────────",
+                "[HUB] v1.3.2",
                 "- Bersihkan teks warisan PS1 di Launcher (SCPH1001.BIN -> LV2 HLE ps3recomp, OpenGL -> D3D12/Vulkan, PGXP -> SPU Job Interp)",
                 "- Hubungkan dropdown Batas FPS (Uncapped / 144 / 120 / 60 FPS) & Log Diagnostik langsung ke ps3run.exe",
                 "",
