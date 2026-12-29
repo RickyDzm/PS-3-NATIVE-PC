@@ -1303,7 +1303,7 @@ namespace Ps3NativeHub
 
     internal sealed class HubForm : Form
     {
-        private const string AppVersion = "v1.3.1";
+        private const string AppVersion = "v1.3.2";
         private const string GhRepo = "RickyDzm/PS-3-NATIVE-PC";
 
         private readonly string _rootDir;
@@ -3566,7 +3566,12 @@ namespace Ps3NativeHub
         {
             string history = string.Join("\n", new[]
             {
-                "[HUB] v1.3.1 (Terbaru)",
+                "[HUB] v1.3.2 (Terbaru)",
+                "- Bersihkan teks warisan PS1 di Launcher (SCPH1001.BIN -> LV2 HLE ps3recomp, OpenGL -> D3D12/Vulkan, PGXP -> SPU Job Interp)",
+                "- Hubungkan dropdown Batas FPS (Uncapped / 144 / 120 / 60 FPS) & Log Diagnostik langsung ke ps3run.exe",
+                "",
+                "────────────────────",
+                "[HUB] v1.3.1",
                 "- Perbaiki GameLauncher.cs agar meluncurkan native PS3 (ps3run.exe \"<EBOOT.elf>\") tanpa argumen warisan PS1",
                 "- Otomatis teruskan PS3_TARGET_FPS=0 (uncapped) & SPU_JOB_INTERP=1 untuk SPURS raw job",
                 "",

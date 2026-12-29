@@ -2,6 +2,10 @@
 
 Riwayat lengkap seluruh pembaruan **PS3 Native PC Hub** dari rilis awal hingga versi terbaru.
 
+## v1.3.2
+- Bersihkan seluruh teks warisan PS1 di `GameLauncher.cs` (`SCPH1001.BIN` -> `LV2 HLE (ps3recomp)`, `Auto (OpenGL)` -> `D3D12 (Windows)` / `Vulkan`, `PGXP Anti-Wobble` / `Fast CD Loading` -> `SPU Job Interp` / `Log Diagnostik`, `DualShock` -> `DualShock 3` / `XInput` / `Keyboard + Mouse`, `(.chd / .iso / .bin / .cue)` -> `(PS3_GAME / EBOOT.elf / .iso)`)
+- Hubungkan dropdown **Batas FPS** (`Uncapped (High FPS)`, `144 FPS`, `120 FPS`, `60 FPS`) dan checkbox **SPU Job Interp** / **Log Diagnostik** langsung ke environment variable `PS3_TARGET_FPS` dan `SPU_JOB_INTERP`
+
 ## v1.3.1
 - Perbaiki `GameLauncher.cs` agar meluncurkan executable native PS3 (`ps3run.exe "<EBOOT.elf>"`) — menghapus seluruh argumen lama warisan PS1 (`--bios`, `--memcard-dir`, `PSX_*`)
 - Otomatis aktifkan `PS3_TARGET_FPS=0` (uncapped/high-FPS) dan `SPU_JOB_INTERP=1` (fallback interpreter SPU untuk SPURS raw job `JOBCRT Ver14`)

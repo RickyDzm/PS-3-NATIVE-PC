@@ -581,7 +581,7 @@ namespace Ps3NativeLauncher
 
     internal sealed class LauncherForm : Form
     {
-        private const string AppVersion = "v1.3.1";
+        private const string AppVersion = "v1.3.2";
         private readonly string _rootDir, _gameDir, _settingsPath;
         private readonly JavaScriptSerializer _json = new JavaScriptSerializer();
         private GameManifest _manifest;
@@ -645,7 +645,7 @@ namespace Ps3NativeLauncher
             string mp = Path.Combine(_rootDir, "game.json");
             if (File.Exists(mp)) { try { _manifest = _json.Deserialize<GameManifest>(File.ReadAllText(mp, Encoding.UTF8)); } catch { } }
             if (_manifest == null)
-                _manifest = new GameManifest { title = "PS3 Native Game", serial = "SLUS-00000", runner = @"bin\ps3run.exe", gameDir = "game", memcardDir = "saves", defaultScale = 2, defaultFilter = "Sharp", defaultBackend = "Auto", defaultController = "DualShock", biosMode = "SCPH1001.BIN" };
+                _manifest = new GameManifest { title = "PS3 Native Game", serial = "BLUS00000", runner = @"bin\ps3run.exe", gameDir = "game", memcardDir = "saves", defaultScale = 2, defaultFilter = "Sharp", defaultBackend = "D3D12 (Windows)", defaultController = "DualShock 3", biosMode = "LV2 HLE (ps3recomp)" };
         }
 
         private void LoadSettings()
@@ -662,10 +662,10 @@ namespace Ps3NativeLauncher
                     fastCd = _manifest.defaultFastCd,
                     audioEnabled = true,
                     filter = string.IsNullOrEmpty(_manifest.defaultFilter) ? "Sharp" : _manifest.defaultFilter,
-                    backend = string.IsNullOrEmpty(_manifest.defaultBackend) ? "Auto" : _manifest.defaultBackend,
-                    controller = string.IsNullOrEmpty(_manifest.defaultController) ? "DualShock" : _manifest.defaultController,
-                    biosMode = "SCPH1001.BIN",
-                    fpsMode = "Default (60 Hz Synced)",
+                    backend = string.IsNullOrEmpty(_manifest.defaultBackend) ? "D3D12 (Windows)" : _manifest.defaultBackend,
+                    controller = string.IsNullOrEmpty(_manifest.defaultController) ? "DualShock 3" : _manifest.defaultController,
+                    biosMode = "LV2 HLE (ps3recomp)",
+                    fpsMode = "Uncapped (High FPS)",
                     language = "id"
                 };
         }
@@ -825,11 +825,11 @@ namespace Ps3NativeLauncher
                 using (var fs = new Font("Segoe UI", 8.0f, FontStyle.Bold))
                 using (var bs = new SolidBrush(Color.White))
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                    g.DrawString(_manifest.serial ?? "PSX", fs, bs, sPill, sf);
+                    g.DrawString(_manifest.serial ?? "PS3", fs, bs, sPill, sf);
 
                 using (var fm = new Font("Segoe UI", 9.0f))
                 using (var bm = new SolidBrush(Color.FromArgb(220, 232, 246)))
-                    g.DrawString("Port PC PS3 Native  \u00B7  SCPH1001.BIN  \u00B7  Gunakan disc sendiri", fm, bm, 214, 60);
+                    g.DrawString("Port PC PS3 Native  \u00B7  LV2 HLE (ps3recomp)  \u00B7  Gunakan disc sendiri", fm, bm, 214, 60);
 
                 // Creator pill badge top-right
                 var cPill = new RectangleF(hero.Width - 208, 18, 184, 48);
@@ -983,7 +983,7 @@ namespace Ps3NativeLauncher
         private void BuildMainPage()
         {
             // Card 1: Disc File
-            var c1 = MakeCard(_pageMain, "File Disc Game PS3 (.chd / .iso / .bin / .cue)", 4, 96);
+            var c1 = MakeCard(_pageMain, "File / Folder Game PS3 (PS3_GAME / EBOOT.elf / .iso)", 4, 96);
             _discBox = new TextBox
             {
                 Text = _settings.discPath ?? "",
@@ -1008,7 +1008,7 @@ namespace Ps3NativeLauncher
             };
             btnBrowse.Click += (s, e) =>
             {
-                using (var ofd = new OpenFileDialog { Filter = "PS3 Disc (*.chd;*.iso;*.cue;*.bin;*.img)|*.chd;*.iso;*.cue;*.bin;*.img|All (*.*)|*.*" })
+                using (var ofd = new OpenFileDialog { Filter = "PS3 Game (EBOOT.elf;*.iso;PARAM.SFO)|EBOOT.elf;*.iso;PARAM.SFO;*.elf;*.pkg|All (*.*)|*.*" })
                     if (ofd.ShowDialog(this) == DialogResult.OK) _discBox.Text = ofd.FileName;
             };
             c1.Controls.Add(btnBrowse);
@@ -1018,32 +1018,32 @@ namespace Ps3NativeLauncher
 
             // Card 2: Graphics
             var c2 = MakeCard(_pageMain, "Tampilan & Kualitas Grafis", 112, 198);
-            AddRowDrop(c2, "Perender GPU:", 18, 42, out _gpuBox, new[] { "Auto (OpenGL)", "OpenGL", "Software" }, _settings.backend);
-            AddRowDrop(c2, "Resolusi Internal:", 412, 42, out _scaleBox, new[] { "1x (Native)", "2x (HD - Fastest)", "3x (Full HD)", "4x (Ultra 4K)" }, Math.Max(0, Math.Min(3, _settings.scale - 1)));
-            AddRowDrop(c2, "Ketajaman 2D / UI:", 18, 82, out _sharpBox, new[] { "Sharp (Default)", "Smooth (Linear)", "CRT Scanlines" }, _settings.filter);
-            AddRowDrop(c2, "BIOS Backend:", 412, 82, out _biosBox, new[] { "SCPH1001.BIN" }, "SCPH1001.BIN");
-            AddRowDrop(c2, "Kontroler:", 18, 122, out _ctrlBox, new[] { "DualShock", "Analog", "Digital" }, _settings.controller);
+            AddRowDrop(c2, "Perender GPU:", 18, 42, out _gpuBox, new[] { "D3D12 (Windows)", "Vulkan" }, _settings.backend);
+            AddRowDrop(c2, "Resolusi Internal:", 412, 42, out _scaleBox, new[] { "1x (720p Native)", "2x (1440p HD)", "3x (2160p 4K)", "4x (Ultra)" }, Math.Max(0, Math.Min(3, _settings.scale - 1)));
+            AddRowDrop(c2, "Ketajaman 2D / UI:", 18, 82, out _sharpBox, new[] { "Sharp (Default)", "Smooth (Linear)", "CAS Sharpen" }, _settings.filter);
+            AddRowDrop(c2, "BIOS Backend:", 412, 82, out _biosBox, new[] { "LV2 HLE (ps3recomp)" }, "LV2 HLE (ps3recomp)");
+            AddRowDrop(c2, "Kontroler:", 18, 122, out _ctrlBox, new[] { "DualShock 3", "XInput", "Keyboard + Mouse" }, _settings.controller);
 
             _chkWide = AddChk(c2, "Layar Lebar (16:9)", 412, 125, _settings.widescreen, 155);
             _chkFull = AddChk(c2, "Layar Penuh (F11)", 580, 125, _settings.fullscreen, 165);
-            _chkPgxp = AddChk(c2, "PGXP Anti-Wobble", 18, 160, _settings.pgxp, 168);
-            _chkFastCd = AddChk(c2, "Fast CD Loading", 210, 160, _settings.fastCd, 155);
+            _chkPgxp = AddChk(c2, "SPU Job Interp", 18, 160, _settings.pgxp, 168);
+            _chkFastCd = AddChk(c2, "Log Diagnostik", 210, 160, _settings.fastCd, 155);
             _chkAudio = AddChk(c2, "Audio Aktif", 412, 160, _settings.audioEnabled, 130);
 
             // Card 3: Performance & Presets
             var c3 = MakeCard(_pageMain, "Performa, FPS & Preset Cepat", 322, 126);
             c3.Controls.Add(new Label { Text = "Mode Boot:", ForeColor = LTheme.Muted, AutoSize = true, Location = new Point(18, 44) });
-            c3.Controls.Add(new Label { Text = "SCPH1001.BIN (Native + HLE)", ForeColor = LTheme.Text, AutoSize = true, Location = new Point(140, 44), Font = new Font("Segoe UI", 9f, FontStyle.Bold) });
-            AddRowDrop(c3, "Batas FPS:", 412, 38, out _fpsBox, new[] { "Default (60 Hz Synced)", "Uncapped", "PAL 50 Hz" }, _settings.fpsMode);
+            c3.Controls.Add(new Label { Text = "Native x64 + HLE (ps3recomp)", ForeColor = LTheme.Text, AutoSize = true, Location = new Point(140, 44), Font = new Font("Segoe UI", 9f, FontStyle.Bold) });
+            AddRowDrop(c3, "Batas FPS:", 412, 38, out _fpsBox, new[] { "Uncapped (High FPS)", "144 FPS", "120 FPS", "60 FPS" }, _settings.fpsMode);
 
             c3.Controls.Add(new Label { Text = "Preset:", ForeColor = LTheme.Muted, AutoSize = true, Location = new Point(18, 86) });
-            AddPresetBtn(c3, "Fast 1x", 76, 80, () => { _scaleBox.SelectedIndex = 0; _chkPgxp.Checked = false; });
-            AddPresetBtn(c3, "Balanced 2x", 164, 98, () => { _scaleBox.SelectedIndex = 1; _chkPgxp.Checked = false; });
-            AddPresetBtn(c3, "HD 3x", 270, 74, () => { _scaleBox.SelectedIndex = 2; _chkPgxp.Checked = true; });
-            AddPresetBtn(c3, "4K 4x", 352, 74, () => { _scaleBox.SelectedIndex = 3; _chkPgxp.Checked = true; });
-            AddPresetBtn(c3, "PGXP Boost", 434, 98, () => { _chkPgxp.Checked = true; _chkFastCd.Checked = true; });
+            AddPresetBtn(c3, "Fast 1x", 76, 80, () => { _scaleBox.SelectedIndex = 0; _fpsBox.SelectedIndex = 3; });
+            AddPresetBtn(c3, "Balanced 2x", 164, 98, () => { _scaleBox.SelectedIndex = 1; _fpsBox.SelectedIndex = 2; });
+            AddPresetBtn(c3, "HD 3x", 270, 74, () => { _scaleBox.SelectedIndex = 2; _fpsBox.SelectedIndex = 1; });
+            AddPresetBtn(c3, "4K 4x", 352, 74, () => { _scaleBox.SelectedIndex = 3; _fpsBox.SelectedIndex = 0; });
+            AddPresetBtn(c3, "High FPS", 434, 98, () => { _fpsBox.SelectedIndex = 0; _chkPgxp.Checked = true; });
             var btnReset = new LPillBtn { Text = "Reset Grafis", Location = new Point(c3.Width - 132, 80), Size = new Size(112, 28), FillA = LTheme.Input, FillB = LTheme.Input, BorderColor = LTheme.BorderLight };
-            btnReset.Click += (s, e) => { _scaleBox.SelectedIndex = 1; _sharpBox.SelectedIndex = 0; _chkWide.Checked = false; _chkFull.Checked = false; _chkPgxp.Checked = false; _chkFastCd.Checked = false; _chkAudio.Checked = true; };
+            btnReset.Click += (s, e) => { _gpuBox.SelectedIndex = 0; _scaleBox.SelectedIndex = 1; _sharpBox.SelectedIndex = 0; _fpsBox.SelectedIndex = 0; _chkWide.Checked = false; _chkFull.Checked = false; _chkPgxp.Checked = true; _chkFastCd.Checked = false; _chkAudio.Checked = true; };
             c3.Controls.Add(btnReset);
         }
 
@@ -1546,14 +1546,14 @@ namespace Ps3NativeLauncher
             string p = _discBox.Text.Trim();
             if (string.IsNullOrEmpty(p) || !File.Exists(p))
             {
-                _discStatusLbl.Text = "Pilih file disc game PS3 (.chd / .iso / .bin / .cue)";
+                _discStatusLbl.Text = "Pilih file/folder game PS3 (PS3_GAME / EBOOT.elf / .iso)";
                 _discStatusLbl.ForeColor = LTheme.Warn;
                 return;
             }
             string fn = Path.GetFileName(p);
-            if (p.EndsWith(".chd", StringComparison.OrdinalIgnoreCase))
+            if (p.EndsWith(".elf", StringComparison.OrdinalIgnoreCase))
             {
-                _discStatusLbl.Text = "Disc siap: " + fn + " (CHD native \u2713)";
+                _discStatusLbl.Text = "Game siap: " + fn + " (EBOOT.elf native \u2713)";
                 _discStatusLbl.ForeColor = LTheme.Ok;
                 return;
             }
@@ -1693,8 +1693,18 @@ namespace Ps3NativeLauncher
                 };
                 if (!string.IsNullOrEmpty(_manifest.title))
                     psi.EnvironmentVariables["PS3_TITLE"] = _manifest.title;
-                psi.EnvironmentVariables["PS3_TARGET_FPS"] = "0";   /* uncapped / high-FPS default */
-                psi.EnvironmentVariables["SPU_JOB_INTERP"] = "1";   /* fallback interpreter for raw SPURS jobs */
+                string targetFps = "0";
+                string fpsTxt = _fpsBox != null ? (_fpsBox.SelectedText ?? "") : "";
+                if (fpsTxt.StartsWith("144")) targetFps = "144";
+                else if (fpsTxt.StartsWith("120")) targetFps = "120";
+                else if (fpsTxt.StartsWith("60")) targetFps = "60";
+                psi.EnvironmentVariables["PS3_TARGET_FPS"] = targetFps;
+                psi.EnvironmentVariables["SPU_JOB_INTERP"] = (_chkPgxp == null || _chkPgxp.Checked) ? "1" : "0";
+                if (_chkFastCd != null && _chkFastCd.Checked)
+                {
+                    psi.EnvironmentVariables["GCM_DRAINDBG"] = "1";
+                    psi.EnvironmentVariables["FLIP_DBG"] = "1";
+                }
                 _gameProc = Process.Start(psi);
             }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, "Launch Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
