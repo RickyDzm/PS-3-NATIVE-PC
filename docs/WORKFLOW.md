@@ -6,6 +6,8 @@ Checklist & alur standar dari salinan legal game PS3 (`EBOOT.BIN` / `PS3_GAME` /
 
 ## Prasyarat & Path Penting
 
+- **Aturan Versi:** Selalu naikkan versi (`launcher-template\version.txt`, mis. `v1.0.0` → `v1.0.1` untuk perubahan kecil / `v1.1.0` untuk fitur baru) pada **setiap** pembaruan & rilis baru — jangan pernah menimpa tag rilis lama dengan `--clobber` untuk perubahan baru.
+
 - **Root proyek:** `D:\2. Kerjaan AI\PS 3 NATIVE`
 - **Repo utama:** `D:\2. Kerjaan AI\PS 3 NATIVE\ps3-native-recomp` (branch `main`, remote `https://github.com/RickyDzm/PS-3-NATIVE-PC.git`)
 - **Engine static recompiler:** `D:\2. Kerjaan AI\PS 3 NATIVE\ps3recomp` (`sp00nznet/ps3recomp`, runtime sudah terbuild di `ps3recomp\build\ps3recomp_runtime.lib`)
