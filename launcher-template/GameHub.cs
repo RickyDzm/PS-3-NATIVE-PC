@@ -37,6 +37,22 @@ namespace Ps3NativeHub
         public string updatedAt { get; set; }
     }
 
+    internal sealed class UpdateItem
+    {
+        public string Kind;       // "hub" or "game"
+        public string Slug;
+        public string FolderName;
+        public string Title;
+        public string CurrentTag;
+        public string LatestTag;
+        public string ReleaseUrl;
+        public string AssetUrl;
+        public string AssetName;
+        public long AssetSize;
+        public string UpdatedAt;
+        public string Notes;
+    }
+
     internal sealed class GamePlayStat
     {
         public bool favorite { get; set; }
@@ -860,8 +876,10 @@ namespace Ps3NativeHub
         private Image _logo;
         private readonly HashSet<string> _updateSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> _updateUrls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly List<UpdateItem> _pendingUpdates = new List<UpdateItem>();
         private string _latestHubTag;
         private string _latestHubUrl;
+        private bool _updatePopupShown;
 
         public HubForm()
         {
@@ -1076,7 +1094,7 @@ namespace Ps3NativeHub
             header.Controls.Add(btnSaves);
 
             var btnRef = MakeHeaderPill("Refresh", ClientSize.Width - 260, 72);
-            btnRef.Click += (s, e) => { RenderGames(); CheckUpdatesAsync(); };
+            btnRef.Click += (s, e) => { RenderGames(); _updatePopupShown = false; CheckUpdatesAsync(true); };
             header.Controls.Add(btnRef);
 
             var btnSet = MakeHeaderPill("Settings", ClientSize.Width - 180, 78);
@@ -1125,7 +1143,8 @@ namespace Ps3NativeHub
             };
             _btnHubUpdate.Click += (s, e) =>
             {
-                if (!string.IsNullOrEmpty(_latestHubUrl))
+                if (_pendingUpdates.Count > 0) ShowUpdatePopup();
+                else if (!string.IsNullOrEmpty(_latestHubUrl))
                     try { Process.Start(_latestHubUrl); } catch { }
             };
             strip.Controls.Add(_btnHubUpdate);
@@ -1659,7 +1678,9 @@ namespace Ps3NativeHub
             dlg.ShowDialog(this);
         }
 
-        private void CheckUpdatesAsync()
+        private void CheckUpdatesAsync() { CheckUpdatesAsync(false); }
+
+        private void CheckUpdatesAsync(bool manualCheck)
         {
             Task.Factory.StartNew(() =>
             {
@@ -1674,6 +1695,8 @@ namespace Ps3NativeHub
                         if (releases == null) return;
 
                         var localTags = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        var localFolders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        var localTitles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                         if (Directory.Exists(_gamesDir))
                         {
                             foreach (var dir in Directory.GetDirectories(_gamesDir))
@@ -1683,8 +1706,20 @@ namespace Ps3NativeHub
                                 try
                                 {
                                     var vi = _json.Deserialize<HubVersionInfo>(File.ReadAllText(hv, Encoding.UTF8));
-                                    string slug = Regex.Replace(Path.GetFileName(dir).ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
-                                    if (vi != null && !string.IsNullOrEmpty(vi.tag)) localTags[slug] = vi.tag;
+                                    string fname = Path.GetFileName(dir);
+                                    string slug = Regex.Replace(fname.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+                                    if (vi != null && !string.IsNullOrEmpty(vi.tag))
+                                    {
+                                        localTags[slug] = vi.tag;
+                                        localFolders[slug] = fname;
+                                        localTitles[slug] = fname;
+                                    }
+                                    string gp = Path.Combine(dir, "game.json");
+                                    if (File.Exists(gp))
+                                    {
+                                        var gm = _json.Deserialize<HubGameManifest>(File.ReadAllText(gp, Encoding.UTF8));
+                                        if (gm != null && !string.IsNullOrEmpty(gm.title)) localTitles[slug] = gm.title;
+                                    }
                                 }
                                 catch { }
                             }
@@ -1692,11 +1727,28 @@ namespace Ps3NativeHub
 
                         var foundSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                         var foundUrls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        var updates = new List<UpdateItem>();
                         string hubTag = null, hubUrl = null;
                         foreach (var rel in releases)
                         {
                             string tag = rel.ContainsKey("tag_name") && rel["tag_name"] != null ? rel["tag_name"].ToString() : "";
                             string url = rel.ContainsKey("html_url") && rel["html_url"] != null ? rel["html_url"].ToString() : "";
+                            string body = rel.ContainsKey("body") && rel["body"] != null ? rel["body"].ToString() : "";
+                            string assetUrl = "", assetName = "", assetUpdated = "";
+                            long assetSize = 0;
+                            if (rel.ContainsKey("assets") && rel["assets"] is System.Collections.ArrayList)
+                            {
+                                var arr = (System.Collections.ArrayList)rel["assets"];
+                                if (arr.Count > 0 && arr[0] is Dictionary<string, object>)
+                                {
+                                    var a0 = (Dictionary<string, object>)arr[0];
+                                    if (a0.ContainsKey("browser_download_url") && a0["browser_download_url"] != null) assetUrl = a0["browser_download_url"].ToString();
+                                    if (a0.ContainsKey("name") && a0["name"] != null) assetName = a0["name"].ToString();
+                                    if (a0.ContainsKey("updated_at") && a0["updated_at"] != null) assetUpdated = a0["updated_at"].ToString();
+                                    if (a0.ContainsKey("size") && a0["size"] != null) long.TryParse(a0["size"].ToString(), out assetSize);
+                                }
+                            }
+
                             if (tag.StartsWith("ps3-native-hub-", StringComparison.OrdinalIgnoreCase))
                             {
                                 string ver = tag.Substring("ps3-native-hub-".Length);
@@ -1704,6 +1756,20 @@ namespace Ps3NativeHub
                                 {
                                     hubTag = ver;
                                     hubUrl = url;
+                                    updates.Add(new UpdateItem
+                                    {
+                                        Kind = "hub",
+                                        Slug = "ps3-native-hub",
+                                        Title = "PS3 Native PC Hub",
+                                        CurrentTag = AppVersion,
+                                        LatestTag = ver,
+                                        ReleaseUrl = url,
+                                        AssetUrl = assetUrl,
+                                        AssetName = assetName,
+                                        AssetSize = assetSize,
+                                        UpdatedAt = assetUpdated,
+                                        Notes = body
+                                    });
                                 }
                             }
                             else
@@ -1711,10 +1777,26 @@ namespace Ps3NativeHub
                                 foreach (var kv in localTags)
                                 {
                                     if (tag.StartsWith(kv.Key + "-v", StringComparison.OrdinalIgnoreCase) &&
-                                        !string.Equals(tag, kv.Value, StringComparison.OrdinalIgnoreCase))
+                                        !string.Equals(tag, kv.Value, StringComparison.OrdinalIgnoreCase) &&
+                                        !foundSlugs.Contains(kv.Key))
                                     {
                                         foundSlugs.Add(kv.Key);
-                                        if (!foundUrls.ContainsKey(kv.Key)) foundUrls[kv.Key] = url;
+                                        foundUrls[kv.Key] = url;
+                                        updates.Add(new UpdateItem
+                                        {
+                                            Kind = "game",
+                                            Slug = kv.Key,
+                                            FolderName = localFolders[kv.Key],
+                                            Title = localTitles[kv.Key],
+                                            CurrentTag = kv.Value,
+                                            LatestTag = tag,
+                                            ReleaseUrl = url,
+                                            AssetUrl = assetUrl,
+                                            AssetName = assetName,
+                                            AssetSize = assetSize,
+                                            UpdatedAt = assetUpdated,
+                                            Notes = body
+                                        });
                                     }
                                 }
                             }
@@ -1726,19 +1808,279 @@ namespace Ps3NativeHub
                             {
                                 _updateSlugs.Clear();
                                 _updateUrls.Clear();
+                                _pendingUpdates.Clear();
                                 foreach (var s in foundSlugs) _updateSlugs.Add(s);
                                 foreach (var kv in foundUrls) _updateUrls[kv.Key] = kv.Value;
+                                _pendingUpdates.AddRange(updates);
                                 _latestHubTag = hubTag;
                                 _latestHubUrl = hubUrl;
-                                _btnHubUpdate.Visible = hubTag != null;
-                                if (hubTag != null) _btnHubUpdate.Text = "Update Hub: " + hubTag;
+                                _btnHubUpdate.Visible = updates.Count > 0;
+                                if (updates.Count > 0)
+                                {
+                                    _btnHubUpdate.Text = hubTag != null
+                                        ? "\u2B07 Update Hub: " + hubTag
+                                        : string.Format("\u2B07 {0} Update Tersedia", updates.Count);
+                                }
                                 RenderGames();
+
+                                if (updates.Count > 0 && (!_updatePopupShown || manualCheck))
+                                {
+                                    _updatePopupShown = true;
+                                    ShowUpdatePopup();
+                                }
+                                else if (manualCheck && updates.Count == 0)
+                                {
+                                    MessageBox.Show(this,
+                                        string.Format(T("Semua sudah versi terbaru ({0}).", "Everything is up to date ({0})."), AppVersion),
+                                        T("Cek Update", "Check Updates"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                                }
                             }));
                         }
                     }
                 }
                 catch { }
             });
+        }
+
+        private void ShowUpdatePopup()
+        {
+            if (_pendingUpdates.Count == 0) return;
+
+            var dlg = new Form
+            {
+                Text = T("Notifikasi Update - PS3 Native PC Hub", "Update Notification - PS3 Native PC Hub"),
+                Size = new Size(560, 410),
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                BackColor = Ps3Theme.Header,
+                ForeColor = Ps3Theme.Text
+            };
+
+            dlg.Controls.Add(new Label
+            {
+                Text = string.Format(T("\u2B07  {0} Update Baru Tersedia!", "\u2B07  {0} New Update(s) Available!"), _pendingUpdates.Count),
+                Location = new Point(22, 18),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 13f, FontStyle.Bold),
+                ForeColor = Ps3Theme.AccentBright
+            });
+            dlg.Controls.Add(new Label
+            {
+                Text = T("Pilih komponen yang ingin diperbarui. File save & pengaturan tetap aman.",
+                         "Select items to update. Your save files and settings are preserved."),
+                Location = new Point(24, 48),
+                Size = new Size(500, 22),
+                Font = new Font("Segoe UI", 8.8f),
+                ForeColor = Ps3Theme.Muted
+            });
+
+            var list = new CheckedListBox
+            {
+                Location = new Point(22, 78),
+                Size = new Size(500, 140),
+                BackColor = Ps3Theme.Surface,
+                ForeColor = Ps3Theme.Text,
+                BorderStyle = BorderStyle.FixedSingle,
+                CheckOnClick = true,
+                Font = new Font("Segoe UI", 9.0f)
+            };
+            foreach (var u in _pendingUpdates)
+            {
+                string sz = u.AssetSize > 0 ? string.Format(" ({0:0.0} MB)", u.AssetSize / (1024.0 * 1024.0)) : "";
+                string label = string.Format("[{0}] {1}: {2} \u2192 {3}{4}",
+                    u.Kind == "hub" ? "HUB" : "GAME", u.Title, u.CurrentTag, u.LatestTag, sz);
+                list.Items.Add(label, true);
+            }
+            dlg.Controls.Add(list);
+
+            var notesBox = new TextBox
+            {
+                Location = new Point(22, 226),
+                Size = new Size(500, 56),
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                BackColor = Ps3Theme.Bg,
+                ForeColor = Ps3Theme.Muted,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 8.2f),
+                Text = string.IsNullOrWhiteSpace(_pendingUpdates[0].Notes)
+                    ? T("Tidak ada catatan rilis.", "No release notes.")
+                    : _pendingUpdates[0].Notes.Replace("\n", Environment.NewLine)
+            };
+            list.SelectedIndexChanged += (s, e) =>
+            {
+                int i = list.SelectedIndex;
+                if (i >= 0 && i < _pendingUpdates.Count)
+                    notesBox.Text = string.IsNullOrWhiteSpace(_pendingUpdates[i].Notes)
+                        ? T("Tidak ada catatan rilis.", "No release notes.")
+                        : _pendingUpdates[i].Notes.Replace("\n", Environment.NewLine);
+            };
+            dlg.Controls.Add(notesBox);
+
+            var bar = new ProgressBar
+            {
+                Location = new Point(22, 290),
+                Size = new Size(500, 14),
+                Visible = false
+            };
+            dlg.Controls.Add(bar);
+
+            var statusLbl = new Label
+            {
+                Location = new Point(22, 308),
+                Size = new Size(500, 18),
+                ForeColor = Ps3Theme.AccentBright,
+                Font = new Font("Segoe UI", 8.2f),
+                Text = ""
+            };
+            dlg.Controls.Add(statusLbl);
+
+            var btnLater = new PillButton
+            {
+                Text = T("Nanti Saja", "Later"),
+                Location = new Point(22, 330),
+                Size = new Size(116, 34)
+            };
+            btnLater.Click += (s, e) => dlg.Close();
+
+            var btnOpenGh = new PillButton
+            {
+                Text = "GitHub",
+                Location = new Point(146, 330),
+                Size = new Size(100, 34)
+            };
+            btnOpenGh.Click += (s, e) =>
+            {
+                string u = _pendingUpdates[0].ReleaseUrl;
+                if (!string.IsNullOrEmpty(u)) try { Process.Start(u); } catch { }
+            };
+
+            var btnUpdate = new PillButton
+            {
+                Text = T("Update Sekarang", "Update Now"),
+                FillA = Ps3Theme.AccentDeep,
+                FillB = Ps3Theme.Accent,
+                ShowBorder = false,
+                Location = new Point(352, 330),
+                Size = new Size(170, 34)
+            };
+            btnUpdate.Click += (s, e) =>
+            {
+                var selected = new List<UpdateItem>();
+                for (int i = 0; i < list.Items.Count; i++)
+                    if (list.GetItemChecked(i)) selected.Add(_pendingUpdates[i]);
+                if (selected.Count == 0)
+                {
+                    MessageBox.Show(dlg, T("Pilih minimal 1 item update.", "Select at least 1 update item."), "Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                btnUpdate.Enabled = false;
+                btnLater.Enabled = false;
+                bar.Visible = true;
+                bar.Value = 0;
+                statusLbl.Text = T("Mengunduh update...", "Downloading update...");
+
+                Task.Factory.StartNew(() =>
+                {
+                    bool restartHub = false;
+                    string lastErr = null;
+                    string tmpRoot = Path.Combine(Path.GetTempPath(), "ps3-native-update-" + Guid.NewGuid().ToString("N"));
+                    Directory.CreateDirectory(tmpRoot);
+                    try
+                    {
+                        for (int i = 0; i < selected.Count; i++)
+                        {
+                            var item = selected[i];
+                            if (string.IsNullOrEmpty(item.AssetUrl))
+                            {
+                                Process.Start(item.ReleaseUrl);
+                                continue;
+                            }
+                            string zipPath = Path.Combine(tmpRoot, (string.IsNullOrEmpty(item.AssetName) ? item.Slug + ".zip" : item.AssetName));
+                            string exDir = Path.Combine(tmpRoot, "ex-" + i);
+                            using (var wc = new WebClient())
+                            {
+                                wc.Headers.Add("User-Agent", "PS3-Native-PC-Hub/" + AppVersion);
+                                wc.DownloadFile(item.AssetUrl, zipPath);
+                            }
+                            ZipFile.ExtractToDirectory(zipPath, exDir);
+
+                            if (item.Kind == "hub")
+                            {
+                                string newExe = Path.Combine(exDir, "PS3 Native Hub.exe");
+                                if (File.Exists(newExe))
+                                {
+                                    string curExe = Application.ExecutablePath;
+                                    string oldExe = curExe + ".old";
+                                    if (File.Exists(oldExe)) try { File.Delete(oldExe); } catch { }
+                                    File.Move(curExe, oldExe);
+                                    File.Copy(newExe, curExe, true);
+                                    string newLogo = Path.Combine(exDir, "creator_logo.png");
+                                    if (File.Exists(newLogo)) File.Copy(newLogo, Path.Combine(_rootDir, "creator_logo.png"), true);
+                                    restartHub = true;
+                                }
+                            }
+                            else
+                            {
+                                string dstDir = Path.Combine(_gamesDir, item.FolderName);
+                                Directory.CreateDirectory(dstDir);
+                                foreach (var fp in Directory.GetFiles(exDir, "*", SearchOption.AllDirectories))
+                                {
+                                    string rel = fp.Substring(exDir.Length).TrimStart('\\', '/');
+                                    if (rel.StartsWith("saves\\", StringComparison.OrdinalIgnoreCase) || rel.StartsWith("saves/", StringComparison.OrdinalIgnoreCase)) continue;
+                                    string fn = Path.GetFileName(fp).ToLowerInvariant();
+                                    if (fn == ".hub_user_state.json" || fn == "launcher_settings.json") continue;
+                                    string dst = Path.Combine(dstDir, rel);
+                                    Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                                    File.Copy(fp, dst, true);
+                                }
+                                var hv = new HubVersionInfo { tag = item.LatestTag, name = item.AssetName, size = item.AssetSize, updatedAt = item.UpdatedAt };
+                                File.WriteAllText(Path.Combine(dstDir, ".hub_version.json"), _json.Serialize(hv), new UTF8Encoding(false));
+                            }
+
+                            int pct = (int)((i + 1) * 100.0 / selected.Count);
+                            dlg.BeginInvoke((Action)(() =>
+                            {
+                                bar.Value = Math.Min(100, pct);
+                                statusLbl.Text = string.Format(T("Selesai: {0}", "Done: {0}"), item.Title);
+                            }));
+                        }
+                    }
+                    catch (Exception ex) { lastErr = ex.Message; }
+                    finally { try { Directory.Delete(tmpRoot, true); } catch { } }
+
+                    dlg.BeginInvoke((Action)(() =>
+                    {
+                        if (lastErr != null)
+                        {
+                            MessageBox.Show(dlg, T("Gagal update: ", "Update failed: ") + lastErr, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                            btnUpdate.Enabled = true;
+                            btnLater.Enabled = true;
+                            return;
+                        }
+                        if (restartHub)
+                        {
+                            MessageBox.Show(dlg, T("Update Hub selesai! Aplikasi akan dimulai ulang.", "Hub updated! The app will now restart."), "Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            try { Process.Start(Application.ExecutablePath); } catch { }
+                            Application.Exit();
+                        }
+                        else
+                        {
+                            MessageBox.Show(dlg, T("Semua update terpilih berhasil dipasang!", "All selected updates installed successfully!"), "Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            dlg.Close();
+                            _updatePopupShown = false;
+                            CheckUpdatesAsync(false);
+                        }
+                    }));
+                });
+            };
+
+            dlg.Controls.AddRange(new Control[] { btnLater, btnOpenGh, btnUpdate });
+            dlg.ShowDialog(this);
         }
 
         private void LaunchGame(CatalogGame g, bool forceLauncher)
