@@ -2,6 +2,9 @@
 
 Riwayat lengkap seluruh pembaruan **PS3 Native PC Hub** dari rilis awal hingga versi terbaru.
 
+## v1.3.5
+- Perbaiki `ResolveEbootElf()` di `GameLauncher.cs` agar otomatis fallback ke `defaultDisc` (`PS3_GAME\USRDIR\EBOOT.elf`) saat path yang dipilih di Launcher masih berupa file `.iso`
+
 ## v1.3.4
 - Perbaiki tampilan **Launcher UI/UX** yang tumpang tindih: pindahkan & ubah badge **`BHS: ID`** menjadi tombol interaktif (**`BHS: ID` / `LANG: EN`**) di samping badge kreator, perpendek subtitle hero agar bersih tanpa tabrakan
 - Ratakan grid 2 kolom di kartu **Tampilan & Kualitas Grafis** dan **Performa, FPS & Preset Cepat** agar simetris penuh

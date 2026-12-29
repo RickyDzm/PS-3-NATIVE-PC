@@ -1303,7 +1303,7 @@ namespace Ps3NativeHub
 
     internal sealed class HubForm : Form
     {
-        private const string AppVersion = "v1.3.4";
+        private const string AppVersion = "v1.3.5";
         private const string GhRepo = "RickyDzm/PS-3-NATIVE-PC";
 
         private readonly string _rootDir;
@@ -3566,7 +3566,11 @@ namespace Ps3NativeHub
         {
             string history = string.Join("\n", new[]
             {
-                "[HUB] v1.3.4 (Terbaru)",
+                "[HUB] v1.3.5 (Terbaru)",
+                "- Perbaiki ResolveEbootElf() agar otomatis fallback ke defaultDisc (EBOOT.elf) saat path masih berupa .iso",
+                "",
+                "────────────────────",
+                "[HUB] v1.3.4",
                 "- Perbaiki UI/UX Launcher: tombol BHS: ID / LANG: EN kini aktif & tidak menimpa teks hero",
                 "- Ratakan grid 2 kolom grafis/FPS simetris & perbaiki deteksi hijau folder PS3_GAME",
                 "",

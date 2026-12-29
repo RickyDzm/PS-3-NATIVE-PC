@@ -466,7 +466,7 @@ namespace Ps3NativeLauncher
 
     internal sealed class LauncherForm : Form
     {
-        private const string AppVersion = "v1.3.4";
+        private const string AppVersion = "v1.3.5";
         private readonly string _rootDir, _gameDir, _settingsPath;
         private readonly JavaScriptSerializer _json = new JavaScriptSerializer();
         private GameManifest _manifest;
@@ -1570,10 +1570,8 @@ namespace Ps3NativeLauncher
             if (!File.Exists(path)) SaveKeybindsIni();
         }
 
-        private string ResolveEbootElf()
+        private string FindEbootInPath(string d)
         {
-            string d = _settings.discPath;
-            if (string.IsNullOrEmpty(d)) d = _manifest.defaultDisc;
             if (string.IsNullOrEmpty(d)) return "";
             if (File.Exists(d) && d.EndsWith(".elf", StringComparison.OrdinalIgnoreCase)) return d;
             if (Directory.Exists(d))
@@ -1586,6 +1584,13 @@ namespace Ps3NativeLauncher
                 foreach (var c in cands) if (File.Exists(c)) return c;
             }
             return "";
+        }
+
+        private string ResolveEbootElf()
+        {
+            string elf = FindEbootInPath(_settings.discPath);
+            if (!string.IsNullOrEmpty(elf)) return elf;
+            return FindEbootInPath(_manifest.defaultDisc);
         }
 
         private void LaunchRunner()
