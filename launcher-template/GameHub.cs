@@ -1161,7 +1161,7 @@ namespace Ps3NativeHub
 
     internal sealed class HubForm : Form
     {
-        private const string AppVersion = "v1.1.4";
+        private const string AppVersion = "v1.1.5";
         private const string GhRepo = "RickyDzm/PS-3-NATIVE-PC";
 
         private readonly string _rootDir;
@@ -1846,27 +1846,66 @@ namespace Ps3NativeHub
                 if (Directory.Exists(sv)) totalFiles += Directory.GetFiles(sv, "*", SearchOption.AllDirectories).Length;
             }
 
-            var dlg = new Form
+            var dlg = CreateDarkModal(468, 224, Ps3Theme.AccentBright);
+
+            var badge = new Label { Location = new Point(24, 22), Size = new Size(40, 40), BackColor = Color.Transparent };
+            badge.Paint += (s, e) =>
             {
-                Text = T("Manajer Save PS3", "PS3 Save Manager"),
-                Size = new Size(440, 210),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false,
-                BackColor = Ps3Theme.Header,
-                ForeColor = Ps3Theme.Text
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var p = Ps3Theme.RoundRect(new RectangleF(0, 0, 39, 39), 11f))
+                using (var b = new LinearGradientBrush(new RectangleF(0, 0, 40, 40), Ps3Theme.AccentDeep, Ps3Theme.AccentBright, 45f))
+                    e.Graphics.FillPath(b, p);
+                using (var f = new Font("Segoe UI", 13f, FontStyle.Bold))
+                    TextRenderer.DrawText(e.Graphics, "\u25A3", f, badge.ClientRectangle, Color.White,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
             };
+            dlg.Controls.Add(badge);
+
             dlg.Controls.Add(new Label
             {
-                Text = string.Format(T("Total file save terdeteksi: {0} file di {1} game.",
-                                       "Total save files detected: {0} files across {1} games."), totalFiles, dirs.Length),
-                Location = new Point(22, 24),
-                Size = new Size(390, 40),
-                Font = new Font("Segoe UI", 9.6f)
+                Text = T("Manajer Save PS3", "PS3 Save Manager"),
+                Location = new Point(76, 20),
+                Size = new Size(330, 26),
+                Font = new Font("Segoe UI", 13f, FontStyle.Bold),
+                ForeColor = Ps3Theme.Text,
+                UseMnemonic = false
+            });
+            dlg.Controls.Add(new Label
+            {
+                Text = T("Kelola & cadangkan seluruh save game Anda.", "Manage & back up all your game save files."),
+                Location = new Point(77, 46),
+                Size = new Size(350, 20),
+                Font = new Font("Segoe UI", 8.6f),
+                ForeColor = Ps3Theme.Muted,
+                UseMnemonic = false
             });
 
-            var btnOpen = new PillButton { Text = T("Buka Folder Games", "Open Games Folder"), Location = new Point(22, 92), Size = new Size(180, 34) };
+            var infoCard = new Panel { Location = new Point(24, 80), Size = new Size(420, 52), BackColor = Color.Transparent };
+            infoCard.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var p = Ps3Theme.RoundRect(new RectangleF(0.5f, 0.5f, infoCard.Width - 2f, infoCard.Height - 2f), 12f))
+                using (var bg = new SolidBrush(Ps3Theme.Surface))
+                using (var pen = new Pen(Color.FromArgb(44, 62, 92), 1f))
+                {
+                    e.Graphics.FillPath(bg, p);
+                    e.Graphics.DrawPath(pen, p);
+                }
+            };
+            infoCard.Controls.Add(new Label
+            {
+                Text = string.Format(T("Total file save terdeteksi: {0} file di {1} game",
+                                       "Total save files detected: {0} file(s) across {1} game(s)"), totalFiles, dirs.Length),
+                Location = new Point(16, 16),
+                Size = new Size(388, 22),
+                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold),
+                ForeColor = totalFiles > 0 ? Ps3Theme.Ok : Ps3Theme.Muted,
+                BackColor = Ps3Theme.Surface,
+                UseMnemonic = false
+            });
+            dlg.Controls.Add(infoCard);
+
+            var btnOpen = new PillButton { Text = T("Buka Folder Games", "Open Games Folder"), Location = new Point(24, 158), Size = new Size(192, 36) };
             btnOpen.Click += (s, e) => { try { Process.Start("explorer.exe", _gamesDir); } catch { } };
             var btnBackup = new PillButton
             {
@@ -1874,8 +1913,8 @@ namespace Ps3NativeHub
                 FillA = Ps3Theme.AccentDeep,
                 FillB = Ps3Theme.Accent,
                 ShowBorder = false,
-                Location = new Point(214, 92),
-                Size = new Size(190, 34)
+                Location = new Point(236, 158),
+                Size = new Size(208, 36)
             };
             btnBackup.Click += (s, e) =>
             {
@@ -1883,7 +1922,7 @@ namespace Ps3NativeHub
                 {
                     if (totalFiles == 0)
                     {
-                        MessageBox.Show(dlg, T("Belum ada file save untuk dibackup.", "No save files to back up yet."), "Backup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        ShowInfoPopup(T("Belum Ada Save", "No Saves Yet"), T("Belum ada file save untuk dibackup saat ini.", "There are no save files to back up yet."));
                         return;
                     }
                     string bDir = Path.Combine(_rootDir, "Backups");
@@ -1903,10 +1942,10 @@ namespace Ps3NativeHub
                             }
                         }
                     }
-                    MessageBox.Show(dlg, T("Backup tersimpan di:\n", "Backup saved to:\n") + zipPath, "Backup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    ShowInfoPopup(T("Backup Berhasil!", "Backup Complete!"), T("Backup tersimpan di:\n", "Backup saved to:\n") + zipPath);
                     Process.Start("explorer.exe", bDir);
                 }
-                catch (Exception ex) { MessageBox.Show(dlg, ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                catch (Exception ex) { ShowInfoPopup("Error", ex.Message); }
             };
             dlg.Controls.Add(btnOpen);
             dlg.Controls.Add(btnBackup);
@@ -1916,80 +1955,135 @@ namespace Ps3NativeHub
         private void OpenSettingsDialog()
         {
             string rtLib = Path.Combine(_rootDir, "ps3recomp", "build", "ps3recomp_runtime.lib");
-            string wfPath = Path.Combine(_rootDir, "ps3-native-recomp", "docs", "WORKFLOW.md");
+            string selectedBackend = _state.defaultBackend == "Vulkan" ? "Vulkan" : "D3D12";
 
-            var dlg = new Form
+            var dlg = CreateDarkModal(480, 294, Ps3Theme.AccentBright);
+
+            var badge = new Label { Location = new Point(24, 22), Size = new Size(40, 40), BackColor = Color.Transparent };
+            badge.Paint += (s, e) =>
             {
-                Text = T("Pengaturan Global PS3 Native", "PS3 Native Global Settings"),
-                Size = new Size(460, 290),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false,
-                BackColor = Ps3Theme.Header,
-                ForeColor = Ps3Theme.Text
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var p = Ps3Theme.RoundRect(new RectangleF(0, 0, 39, 39), 11f))
+                using (var b = new LinearGradientBrush(new RectangleF(0, 0, 40, 40), Ps3Theme.AccentDeep, Ps3Theme.AccentBright, 45f))
+                    e.Graphics.FillPath(b, p);
+                using (var f = new Font("Segoe UI", 14f, FontStyle.Bold))
+                    TextRenderer.DrawText(e.Graphics, "\u2699", f, badge.ClientRectangle, Color.White,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
             };
+            dlg.Controls.Add(badge);
 
             dlg.Controls.Add(new Label
             {
-                Text = T("Backend Grafis Default:", "Default Graphics Backend:"),
-                Location = new Point(22, 22),
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold)
+                Text = T("Pengaturan Global", "Global Settings"),
+                Location = new Point(76, 20),
+                Size = new Size(340, 26),
+                Font = new Font("Segoe UI", 13f, FontStyle.Bold),
+                ForeColor = Ps3Theme.Text,
+                UseMnemonic = false
             });
-            var cbBackend = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(22, 46),
-                Width = 180,
-                BackColor = Ps3Theme.Card,
-                ForeColor = Ps3Theme.Text
-            };
-            cbBackend.Items.AddRange(new object[] { "D3D12", "Vulkan" });
-            cbBackend.SelectedItem = _state.defaultBackend == "Vulkan" ? "Vulkan" : "D3D12";
-            dlg.Controls.Add(cbBackend);
-
             dlg.Controls.Add(new Label
             {
-                Text = string.Format("Engine ps3recomp_runtime.lib: {0}", File.Exists(rtLib) ? "OK \u2713" : T("Belum ditemukan", "Not found")),
-                Location = new Point(22, 90),
-                AutoSize = true,
-                ForeColor = File.Exists(rtLib) ? Ps3Theme.Ok : Ps3Theme.Warn,
-                Font = new Font("Segoe UI", 8.8f, FontStyle.Bold)
+                Text = T("Konfigurasi default untuk PS3 Native PC Hub.", "Default configuration for PS3 Native PC Hub."),
+                Location = new Point(77, 46),
+                Size = new Size(360, 20),
+                Font = new Font("Segoe UI", 8.6f),
+                ForeColor = Ps3Theme.Muted,
+                UseMnemonic = false
             });
 
             dlg.Controls.Add(new Label
+            {
+                Text = T("BACKEND GRAFIS DEFAULT", "DEFAULT GRAPHICS BACKEND"),
+                Location = new Point(26, 82),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 7.4f, FontStyle.Bold),
+                ForeColor = Ps3Theme.Muted,
+                UseMnemonic = false
+            });
+
+            var btnD3d = new PillButton { Text = "D3D12 (Windows)", Location = new Point(24, 102), Size = new Size(210, 36) };
+            var btnVk = new PillButton { Text = "Vulkan", Location = new Point(246, 102), Size = new Size(210, 36) };
+            Action syncBackendUi = () =>
+            {
+                bool d3d = selectedBackend == "D3D12";
+                btnD3d.FillA = d3d ? Ps3Theme.AccentDeep : Ps3Theme.Surface;
+                btnD3d.FillB = d3d ? Ps3Theme.Accent : Ps3Theme.Surface;
+                btnD3d.ForeColor = d3d ? Color.White : Ps3Theme.Muted;
+                btnD3d.ShowBorder = !d3d;
+                btnVk.FillA = !d3d ? Ps3Theme.AccentDeep : Ps3Theme.Surface;
+                btnVk.FillB = !d3d ? Ps3Theme.Accent : Ps3Theme.Surface;
+                btnVk.ForeColor = !d3d ? Color.White : Ps3Theme.Muted;
+                btnVk.ShowBorder = d3d;
+                btnD3d.Invalidate();
+                btnVk.Invalidate();
+            };
+            btnD3d.Click += (s, e) => { selectedBackend = "D3D12"; syncBackendUi(); };
+            btnVk.Click += (s, e) => { selectedBackend = "Vulkan"; syncBackendUi(); };
+            syncBackendUi();
+            dlg.Controls.Add(btnD3d);
+            dlg.Controls.Add(btnVk);
+
+            var statusCard = new Panel { Location = new Point(24, 154), Size = new Size(432, 62), BackColor = Color.Transparent };
+            statusCard.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var p = Ps3Theme.RoundRect(new RectangleF(0.5f, 0.5f, statusCard.Width - 2f, statusCard.Height - 2f), 12f))
+                using (var bg = new SolidBrush(Ps3Theme.Surface))
+                using (var pen = new Pen(Color.FromArgb(44, 62, 92), 1f))
+                {
+                    e.Graphics.FillPath(bg, p);
+                    e.Graphics.DrawPath(pen, p);
+                }
+            };
+            bool rtOk = File.Exists(rtLib);
+            statusCard.Controls.Add(new Label
+            {
+                Text = string.Format("Engine ps3recomp_runtime.lib:  {0}", rtOk ? "OK \u2713" : T("Belum ditemukan", "Not found")),
+                Location = new Point(16, 12),
+                Size = new Size(400, 20),
+                ForeColor = rtOk ? Ps3Theme.Ok : Ps3Theme.Warn,
+                BackColor = Ps3Theme.Surface,
+                Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
+                UseMnemonic = false
+            });
+            statusCard.Controls.Add(new Label
             {
                 Text = string.Format(T("Folder PS3 terakhir: {0}", "Last PS3 folder: {0}"),
                     string.IsNullOrEmpty(_state.lastDiscDir) ? "-" : _state.lastDiscDir),
-                Location = new Point(22, 118),
-                Size = new Size(406, 36),
+                Location = new Point(16, 34),
+                Size = new Size(400, 18),
                 ForeColor = Ps3Theme.Muted,
-                Font = new Font("Segoe UI", 8.3f)
+                BackColor = Ps3Theme.Surface,
+                Font = new Font("Segoe UI", 8.1f),
+                UseMnemonic = false
             });
+            dlg.Controls.Add(statusCard);
 
-            var btnWf = new PillButton { Text = "WORKFLOW.md", Location = new Point(22, 174), Size = new Size(124, 34) };
-            btnWf.Click += (s, e) => { if (File.Exists(wfPath)) try { Process.Start(wfPath); } catch { } };
-            var btnRel = new PillButton { Text = "Releases\\", Location = new Point(156, 174), Size = new Size(106, 34) };
-            btnRel.Click += (s, e) => { Directory.CreateDirectory(_releasesDir); try { Process.Start("explorer.exe", _releasesDir); } catch { } };
+            var btnCancel = new PillButton
+            {
+                Text = T("Batal", "Cancel"),
+                Location = new Point(24, 236),
+                Size = new Size(124, 36)
+            };
+            btnCancel.Click += (s, e) => dlg.Close();
             var btnSave = new PillButton
             {
                 Text = T("Simpan", "Save"),
                 FillA = Ps3Theme.AccentDeep,
                 FillB = Ps3Theme.Accent,
                 ShowBorder = false,
-                Location = new Point(304, 174),
-                Size = new Size(124, 34)
+                Location = new Point(316, 236),
+                Size = new Size(140, 36)
             };
             btnSave.Click += (s, e) =>
             {
-                _state.defaultBackend = cbBackend.SelectedItem != null ? cbBackend.SelectedItem.ToString() : "D3D12";
+                _state.defaultBackend = selectedBackend;
                 SaveState();
                 RenderGames();
                 dlg.Close();
             };
 
-            dlg.Controls.AddRange(new Control[] { btnWf, btnRel, btnSave });
+            dlg.Controls.AddRange(new Control[] { btnCancel, btnSave });
             dlg.ShowDialog(this);
         }
 
