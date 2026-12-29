@@ -1161,7 +1161,7 @@ namespace Ps3NativeHub
 
     internal sealed class HubForm : Form
     {
-        private const string AppVersion = "v1.1.3";
+        private const string AppVersion = "v1.1.4";
         private const string GhRepo = "RickyDzm/PS-3-NATIVE-PC";
 
         private readonly string _rootDir;
@@ -1401,7 +1401,7 @@ namespace Ps3NativeHub
             header.Controls.Add(btnSaves);
 
             var btnRef = MakeHeaderPill("Refresh", ClientSize.Width - 260, 72);
-            btnRef.Click += (s, e) => { RenderGames(); _updatePopupShown = false; CheckUpdatesAsync(true); };
+            btnRef.Click += (s, e) => RenderGames();
             header.Controls.Add(btnRef);
 
             var btnSet = MakeHeaderPill("Settings", ClientSize.Width - 180, 78);
@@ -1416,6 +1416,7 @@ namespace Ps3NativeHub
                 _btnLang.Text = Lang == "en" ? "BHS: EN" : "BHS: ID";
                 _searchPlaceholder.Text = T("Cari judul / Title ID...", "Search title / Title ID...");
                 _btnSort.Text = SortButtonLabel();
+                if (_pendingUpdates.Count == 0) _btnHubUpdate.Text = T("Cek Update", "Check Update");
                 RenderGames();
             };
             header.Controls.Add(_btnLang);
@@ -1438,21 +1439,27 @@ namespace Ps3NativeHub
 
             _btnHubUpdate = new PillButton
             {
-                Text = "Update Hub",
-                FillA = Color.FromArgb(0, 112, 224),
-                FillB = Color.FromArgb(0, 174, 240),
-                ShowBorder = false,
+                Text = T("Cek Update", "Check Update"),
+                FillA = Color.FromArgb(22, 34, 56),
+                FillB = Color.FromArgb(22, 34, 56),
+                BorderColor = Color.FromArgb(48, 68, 102),
+                ShowBorder = true,
                 Size = new Size(156, 22),
                 Location = new Point(ClientSize.Width - 180, 6),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 Font = new Font("Segoe UI", 7.6f, FontStyle.Bold),
-                Visible = false
+                ForeColor = Ps3Theme.AccentBright,
+                Visible = true
             };
             _btnHubUpdate.Click += (s, e) =>
             {
                 if (_pendingUpdates.Count > 0) ShowUpdatePopup();
-                else if (!string.IsNullOrEmpty(_latestHubUrl))
-                    try { Process.Start(_latestHubUrl); } catch { }
+                else
+                {
+                    _btnHubUpdate.Text = T("Mengecek...", "Checking...");
+                    _updatePopupShown = false;
+                    CheckUpdatesAsync(true);
+                }
             };
             strip.Controls.Add(_btnHubUpdate);
 
@@ -1487,6 +1494,7 @@ namespace Ps3NativeHub
                 }
                 SaveState();
                 _btnSort.Text = SortButtonLabel();
+                if (_pendingUpdates.Count == 0) _btnHubUpdate.Text = T("Cek Update", "Check Update");
                 RenderGames();
             };
             bar.Controls.Add(_btnSort);
@@ -2141,13 +2149,26 @@ namespace Ps3NativeHub
                                 _pendingUpdates.AddRange(updates);
                                 _latestHubTag = hubTag;
                                 _latestHubUrl = hubUrl;
-                                _btnHubUpdate.Visible = updates.Count > 0;
+                                _btnHubUpdate.Visible = true;
                                 if (updates.Count > 0)
                                 {
+                                    _btnHubUpdate.FillA = Color.FromArgb(0, 112, 224);
+                                    _btnHubUpdate.FillB = Color.FromArgb(0, 174, 240);
+                                    _btnHubUpdate.ShowBorder = false;
+                                    _btnHubUpdate.ForeColor = Color.White;
                                     _btnHubUpdate.Text = hubTag != null
                                         ? "\u2B07 Update Hub: " + hubTag
                                         : string.Format("\u2B07 {0} Update Tersedia", updates.Count);
                                 }
+                                else
+                                {
+                                    _btnHubUpdate.FillA = Color.FromArgb(22, 34, 56);
+                                    _btnHubUpdate.FillB = Color.FromArgb(22, 34, 56);
+                                    _btnHubUpdate.ShowBorder = true;
+                                    _btnHubUpdate.ForeColor = Ps3Theme.AccentBright;
+                                    _btnHubUpdate.Text = T("Cek Update", "Check Update");
+                                }
+                                _btnHubUpdate.Invalidate();
                                 RenderGames();
 
                                 if (updates.Count > 0 && (!_updatePopupShown || manualCheck))
