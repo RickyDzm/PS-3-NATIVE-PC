@@ -859,9 +859,309 @@ namespace Ps3NativeHub
         }
     }
 
+    internal sealed class DarkChangelogPanel : Control
+    {
+        private readonly List<string> _lines = new List<string>();
+        private int _scrollY;
+        private int _maxScroll;
+        public Color BulletColor = Ps3Theme.AccentBright;
+        public Color HeaderColor = Ps3Theme.AccentBright;
+
+        private readonly Font _fHeader = new Font("Segoe UI", 9.6f, FontStyle.Bold);
+        private readonly Font _fBody = new Font("Segoe UI", 9.0f);
+
+        public DarkChangelogPanel()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Ps3Theme.Surface;
+        }
+
+        public void SetText(string raw)
+        {
+            _lines.Clear();
+            _scrollY = 0;
+            if (!string.IsNullOrEmpty(raw))
+            {
+                foreach (var l in raw.Replace("\r\n", "\n").Split('\n'))
+                    _lines.Add(l.TrimEnd());
+            }
+            Invalidate();
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            if (_maxScroll <= 0) return;
+            _scrollY -= Math.Sign(e.Delta) * 44;
+            if (_scrollY < 0) _scrollY = 0;
+            if (_scrollY > _maxScroll) _scrollY = _maxScroll;
+            Invalidate();
+            base.OnMouseWheel(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.Clear(Ps3Theme.Header);
+
+            var boxRect = new RectangleF(0.5f, 0.5f, Width - 2f, Height - 2f);
+            using (var bp = Ps3Theme.RoundRect(boxRect, 12f))
+            using (var bg = new SolidBrush(Ps3Theme.Surface))
+            using (var pen = new Pen(Color.FromArgb(44, 62, 92), 1f))
+            {
+                g.FillPath(bg, bp);
+                g.SetClip(bp);
+
+                int padX = 16;
+                int availW = Width - padX * 2 - 12;
+                int y = 14 - _scrollY;
+                int totalH = 14;
+
+                foreach (var raw in _lines)
+                {
+                    string t = raw.Trim();
+                    if (t.Length == 0)
+                    {
+                        y += 8;
+                        totalH += 8;
+                        continue;
+                    }
+                    if (t.StartsWith("───"))
+                    {
+                        using (var hp = new Pen(Color.FromArgb(42, 60, 88), 1f))
+                            g.DrawLine(hp, padX, y + 6, Width - padX - 10, y + 6);
+                        y += 14;
+                        totalH += 14;
+                        continue;
+                    }
+                    if (t.StartsWith("[HUB]", StringComparison.OrdinalIgnoreCase) || t.StartsWith("[GAME]", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool isHub = t.StartsWith("[HUB]", StringComparison.OrdinalIgnoreCase);
+                        string badge = isHub ? "HUB" : "GAME";
+                        string rest = t.Substring(isHub ? 5 : 6).Trim();
+                        var br = new RectangleF(padX, y + 1, isHub ? 40 : 48, 20);
+                        using (var bpath = Ps3Theme.Pill(br))
+                        using (var bbg = new SolidBrush(isHub ? Color.FromArgb(0, 108, 224) : Color.FromArgb(32, 168, 118)))
+                            g.FillPath(bbg, bpath);
+                        using (var fb = new Font("Segoe UI", 6.8f, FontStyle.Bold))
+                            TextRenderer.DrawText(g, badge, fb, Rectangle.Round(br), Color.White,
+                                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                        TextRenderer.DrawText(g, rest, _fHeader, new Rectangle(padX + (int)br.Width + 8, y, availW - (int)br.Width - 8, 22),
+                            Ps3Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+                        y += 30;
+                        totalH += 30;
+                        continue;
+                    }
+
+                    bool isBullet = t.StartsWith("- ") || t.StartsWith("* ") || t.StartsWith("• ");
+                    string body = isBullet ? t.Substring(2).Trim() : t;
+                    int tx = isBullet ? padX + 16 : padX;
+                    int tw = Math.Max(60, availW - (isBullet ? 16 : 0));
+                    var sz = TextRenderer.MeasureText(g, body, _fBody, new Size(tw, 9999), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                    int rh = Math.Max(20, sz.Height + 2);
+
+                    if (isBullet)
+                    {
+                        using (var db = new SolidBrush(BulletColor))
+                            g.FillEllipse(db, padX + 2, y + 7, 6, 6);
+                    }
+                    TextRenderer.DrawText(g, body, _fBody, new Rectangle(tx, y, tw, rh),
+                        Color.FromArgb(222, 232, 246),
+                        TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                    y += rh + 5;
+                    totalH += rh + 5;
+                }
+
+                totalH += 10;
+                _maxScroll = Math.Max(0, totalH - Height);
+                if (_scrollY > _maxScroll) _scrollY = _maxScroll;
+
+                if (_maxScroll > 0)
+                {
+                    int trackH = Height - 16;
+                    int thumbH = Math.Max(30, (int)((double)Height / totalH * trackH));
+                    int thumbY = 8 + (int)((double)_scrollY / _maxScroll * (trackH - thumbH));
+                    using (var tp = Ps3Theme.Pill(new RectangleF(Width - 9, thumbY, 4, thumbH)))
+                    using (var tb = new SolidBrush(Color.FromArgb(130, 56, 178, 255)))
+                        g.FillPath(tb, tp);
+                }
+
+                g.ResetClip();
+                g.DrawPath(pen, bp);
+            }
+        }
+    }
+
+    internal sealed class DarkUpdateListPanel : Control
+    {
+        public readonly List<UpdateItem> Items = new List<UpdateItem>();
+        public readonly List<bool> Checked = new List<bool>();
+        public int SelectedIndex;
+        public Action<int> OnSelectionChanged;
+        private int _hoverIdx = -1;
+        private readonly Font _fTitle = new Font("Segoe UI", 9.4f, FontStyle.Bold);
+        private readonly Font _fBadge = new Font("Segoe UI", 6.8f, FontStyle.Bold);
+        private readonly Font _fMeta = new Font("Segoe UI", 8.2f);
+        private const int RowH = 56;
+        private const int Gap = 8;
+
+        public DarkUpdateListPanel(List<UpdateItem> items)
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Ps3Theme.Header;
+            Items.AddRange(items);
+            for (int i = 0; i < items.Count; i++) Checked.Add(true);
+            Cursor = Cursors.Hand;
+        }
+
+        private int HitRow(int py)
+        {
+            for (int i = 0; i < Items.Count; i++)
+            {
+                int y = i * (RowH + Gap);
+                if (py >= y && py <= y + RowH) return i;
+            }
+            return -1;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            int idx = HitRow(e.Y);
+            if (idx != _hoverIdx) { _hoverIdx = idx; Invalidate(); }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            _hoverIdx = -1;
+            Invalidate();
+            base.OnMouseLeave(e);
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            int idx = HitRow(e.Y);
+            if (idx < 0) return;
+            SelectedIndex = idx;
+            Checked[idx] = !Checked[idx];
+            if (OnSelectionChanged != null) OnSelectionChanged(idx);
+            Invalidate();
+            base.OnMouseClick(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.Clear(Ps3Theme.Header);
+
+            for (int i = 0; i < Items.Count; i++)
+            {
+                var u = Items[i];
+                int y = i * (RowH + Gap);
+                var rf = new RectangleF(0.5f, y + 0.5f, Width - 2f, RowH - 1f);
+                bool sel = i == SelectedIndex;
+                bool hov = i == _hoverIdx;
+                bool chk = Checked[i];
+
+                using (var path = Ps3Theme.RoundRect(rf, 12f))
+                using (var bg = new SolidBrush(sel ? Color.FromArgb(22, 34, 58) : (hov ? Color.FromArgb(19, 28, 46) : Ps3Theme.Surface)))
+                using (var pen = new Pen(sel ? Ps3Theme.AccentBright : (hov ? Color.FromArgb(72, 118, 178) : Color.FromArgb(42, 58, 86)), sel ? 1.3f : 1f))
+                {
+                    g.FillPath(bg, path);
+                    g.DrawPath(pen, path);
+                }
+
+                // Custom rounded checkbox
+                var cbr = new RectangleF(14, y + 19, 18, 18);
+                using (var cp = Ps3Theme.RoundRect(cbr, 5f))
+                using (var cbg = new SolidBrush(chk ? Ps3Theme.Accent : Color.FromArgb(26, 36, 56)))
+                using (var cpen = new Pen(chk ? Ps3Theme.AccentBright : Color.FromArgb(80, 102, 138), 1f))
+                {
+                    g.FillPath(cbg, cp);
+                    g.DrawPath(cpen, cp);
+                }
+                if (chk)
+                {
+                    using (var ckPen = new Pen(Color.White, 2f))
+                    {
+                        g.DrawLine(ckPen, cbr.X + 4, cbr.Y + 9, cbr.X + 7.5f, cbr.Y + 12.5f);
+                        g.DrawLine(ckPen, cbr.X + 7.5f, cbr.Y + 12.5f, cbr.X + 14, cbr.Y + 5.5f);
+                    }
+                }
+
+                // Badge
+                bool isHub = u.Kind == "hub";
+                var br = new RectangleF(42, y + 18, isHub ? 42 : 48, 20);
+                using (var bp = Ps3Theme.Pill(br))
+                using (var bb = new SolidBrush(isHub ? Color.FromArgb(0, 108, 224) : Color.FromArgb(32, 168, 118)))
+                    g.FillPath(bb, bp);
+                TextRenderer.DrawText(g, isHub ? "HUB" : "GAME", _fBadge, Rectangle.Round(br), Color.White,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+
+                // Title
+                int tx = (int)br.Right + 10;
+                TextRenderer.DrawText(g, u.Title, _fTitle, new Rectangle(tx, y + 9, Width - tx - 104, 20),
+                    Ps3Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+
+                // Version diff
+                string diff = string.Format("{0}  \u2192  {1}", u.CurrentTag, u.LatestTag);
+                TextRenderer.DrawText(g, diff, _fMeta, new Rectangle(tx, y + 29, Width - tx - 104, 18),
+                    Ps3Theme.AccentBright, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+
+                // Size pill on right
+                if (u.AssetSize > 0)
+                {
+                    string sz = string.Format("{0:0.0} MB", u.AssetSize / (1024.0 * 1024.0));
+                    var sr = new RectangleF(Width - 88, y + 17, 72, 22);
+                    using (var sp = Ps3Theme.Pill(sr))
+                    using (var sb = new SolidBrush(Color.FromArgb(24, 34, 54)))
+                        g.FillPath(sb, sp);
+                    TextRenderer.DrawText(g, sz, _fBadge, Rectangle.Round(sr), Ps3Theme.Muted,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                }
+            }
+        }
+    }
+
+    internal sealed class DarkProgressBar : Control
+    {
+        public int Value;
+        public DarkProgressBar()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Ps3Theme.Header;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Ps3Theme.Header);
+            var tr = new RectangleF(0, 0, Width - 1, Height - 1);
+            using (var tp = Ps3Theme.Pill(tr))
+            using (var tb = new SolidBrush(Color.FromArgb(24, 34, 56)))
+                g.FillPath(tb, tp);
+            int pct = Math.Max(0, Math.Min(100, Value));
+            if (pct > 0)
+            {
+                float fw = Math.Max(Height, (Width - 1) * (pct / 100f));
+                var fr = new RectangleF(0, 0, fw, Height - 1);
+                using (var fp = Ps3Theme.Pill(fr))
+                using (var fb = new LinearGradientBrush(fr, Ps3Theme.AccentDeep, Ps3Theme.AccentBright, 0f))
+                    g.FillPath(fb, fp);
+            }
+        }
+    }
+
     internal sealed class HubForm : Form
     {
-        private const string AppVersion = "v1.1.0";
+        private const string AppVersion = "v1.1.1";
         private const string GhRepo = "RickyDzm/PS-3-NATIVE-PC";
 
         private readonly string _rootDir;
@@ -1849,115 +2149,178 @@ namespace Ps3NativeHub
             });
         }
 
+        [DllImport("user32.dll")]
+        private static extern bool ReleaseCapture();
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+        private Form CreateDarkModal(int w, int h, Color accentBorder)
+        {
+            var dlg = new Form
+            {
+                Size = new Size(w, h),
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.None,
+                BackColor = Ps3Theme.Header,
+                ForeColor = Ps3Theme.Text,
+                ShowInTaskbar = false
+            };
+            using (var rp = Ps3Theme.RoundRect(new RectangleF(0, 0, w, h), 16f))
+                dlg.Region = new Region(rp);
+            dlg.Paint += (s, e) =>
+            {
+                var g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var bp = Ps3Theme.RoundRect(new RectangleF(0.5f, 0.5f, w - 2f, h - 2f), 16f))
+                using (var pen = new Pen(Color.FromArgb(110, accentBorder), 1.4f))
+                    g.DrawPath(pen, bp);
+                using (var topGrad = new LinearGradientBrush(new Rectangle(0, 0, w, 4), accentBorder, Color.FromArgb(0, accentBorder), 0f))
+                    g.FillRectangle(topGrad, 16, 1, w - 32, 3);
+            };
+            dlg.MouseDown += (s, e) =>
+            {
+                if (e.Button == MouseButtons.Left && e.Y < 64)
+                {
+                    ReleaseCapture();
+                    SendMessage(dlg.Handle, 0x00A1, new IntPtr(2), IntPtr.Zero);
+                }
+            };
+            var btnX = new PillButton
+            {
+                Text = "\u00D7",
+                FillA = Color.FromArgb(24, 34, 54),
+                FillB = Color.FromArgb(24, 34, 54),
+                BorderColor = Color.FromArgb(48, 66, 98),
+                HoverBorderColor = Color.FromArgb(255, 96, 112),
+                Size = new Size(28, 28),
+                Location = new Point(w - 42, 14),
+                Font = new Font("Segoe UI", 11f, FontStyle.Bold),
+                ForeColor = Ps3Theme.Muted
+            };
+            btnX.Click += (s, e) => dlg.Close();
+            dlg.Controls.Add(btnX);
+            return dlg;
+        }
+
         private void ShowUpdatePopup()
         {
             if (_pendingUpdates.Count == 0) return;
 
-            var dlg = new Form
+            int listH = Math.Min(184, Math.Max(60, _pendingUpdates.Count * 64 - 8));
+            int dlgH = 264 + listH + 108;
+            var dlg = CreateDarkModal(568, dlgH, Ps3Theme.AccentBright);
+
+            var badge = new Label
             {
-                Text = T("Notifikasi Update - PS3 Native PC Hub", "Update Notification - PS3 Native PC Hub"),
-                Size = new Size(560, 410),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false,
-                BackColor = Ps3Theme.Header,
-                ForeColor = Ps3Theme.Text
+                Text = "\u2B07",
+                Location = new Point(24, 22),
+                Size = new Size(40, 40),
+                TextAlign = ContentAlignment.MiddleCenter,
+                Font = new Font("Segoe UI", 15f, FontStyle.Bold),
+                ForeColor = Color.White,
+                BackColor = Color.Transparent
             };
+            badge.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var p = Ps3Theme.RoundRect(new RectangleF(0, 0, 39, 39), 11f))
+                using (var b = new LinearGradientBrush(new RectangleF(0, 0, 40, 40), Ps3Theme.AccentDeep, Ps3Theme.AccentBright, 45f))
+                    e.Graphics.FillPath(b, p);
+                TextRenderer.DrawText(e.Graphics, "\u2B07", badge.Font, badge.ClientRectangle, Color.White,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            };
+            dlg.Controls.Add(badge);
 
             dlg.Controls.Add(new Label
             {
-                Text = string.Format(T("\u2B07  {0} Update Baru Tersedia!", "\u2B07  {0} New Update(s) Available!"), _pendingUpdates.Count),
-                Location = new Point(22, 18),
-                AutoSize = true,
-                Font = new Font("Segoe UI", 13f, FontStyle.Bold),
-                ForeColor = Ps3Theme.AccentBright
-            });
-            dlg.Controls.Add(new Label
-            {
-                Text = T("Pilih komponen yang ingin diperbarui. File save & pengaturan tetap aman.",
-                         "Select items to update. Your save files and settings are preserved."),
-                Location = new Point(24, 48),
-                Size = new Size(500, 22),
-                Font = new Font("Segoe UI", 8.8f),
-                ForeColor = Ps3Theme.Muted
-            });
-
-            var list = new CheckedListBox
-            {
-                Location = new Point(22, 78),
-                Size = new Size(500, 140),
-                BackColor = Ps3Theme.Surface,
+                Text = string.Format(T("{0} Update Baru Tersedia!", "{0} New Update(s) Available!"), _pendingUpdates.Count),
+                Location = new Point(76, 20),
+                Size = new Size(420, 26),
+                Font = new Font("Segoe UI", 13.5f, FontStyle.Bold),
                 ForeColor = Ps3Theme.Text,
-                BorderStyle = BorderStyle.FixedSingle,
-                CheckOnClick = true,
-                Font = new Font("Segoe UI", 9.0f)
-            };
-            foreach (var u in _pendingUpdates)
+                UseMnemonic = false
+            });
+            dlg.Controls.Add(new Label
             {
-                string sz = u.AssetSize > 0 ? string.Format(" ({0:0.0} MB)", u.AssetSize / (1024.0 * 1024.0)) : "";
-                string label = string.Format("[{0}] {1}: {2} \u2192 {3}{4}",
-                    u.Kind == "hub" ? "HUB" : "GAME", u.Title, u.CurrentTag, u.LatestTag, sz);
-                list.Items.Add(label, true);
-            }
+                Text = T("Pilih komponen untuk diperbarui. Save & pengaturan tetap aman.",
+                         "Select items to update. Save files & settings are preserved."),
+                Location = new Point(77, 46),
+                Size = new Size(440, 20),
+                Font = new Font("Segoe UI", 8.8f),
+                ForeColor = Ps3Theme.Muted,
+                UseMnemonic = false
+            });
+
+            var list = new DarkUpdateListPanel(_pendingUpdates)
+            {
+                Location = new Point(24, 80),
+                Size = new Size(520, listH)
+            };
             dlg.Controls.Add(list);
 
-            var notesBox = new TextBox
+            int notesLblY = 80 + listH + 14;
+            dlg.Controls.Add(new Label
             {
-                Location = new Point(22, 226),
-                Size = new Size(500, 56),
-                Multiline = true,
-                ReadOnly = true,
-                ScrollBars = ScrollBars.Vertical,
-                BackColor = Ps3Theme.Bg,
+                Text = T("CATATAN PEMBARUAN", "RELEASE NOTES"),
+                Location = new Point(26, notesLblY),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 7.4f, FontStyle.Bold),
                 ForeColor = Ps3Theme.Muted,
-                BorderStyle = BorderStyle.FixedSingle,
-                Font = new Font("Segoe UI", 8.2f),
-                Text = string.IsNullOrWhiteSpace(_pendingUpdates[0].Notes)
-                    ? T("Tidak ada catatan rilis.", "No release notes.")
-                    : _pendingUpdates[0].Notes.Replace("\n", Environment.NewLine)
-            };
-            list.SelectedIndexChanged += (s, e) =>
-            {
-                int i = list.SelectedIndex;
-                if (i >= 0 && i < _pendingUpdates.Count)
-                    notesBox.Text = string.IsNullOrWhiteSpace(_pendingUpdates[i].Notes)
-                        ? T("Tidak ada catatan rilis.", "No release notes.")
-                        : _pendingUpdates[i].Notes.Replace("\n", Environment.NewLine);
-            };
-            dlg.Controls.Add(notesBox);
+                UseMnemonic = false
+            });
 
-            var bar = new ProgressBar
+            var notesPanel = new DarkChangelogPanel
             {
-                Location = new Point(22, 290),
-                Size = new Size(500, 14),
+                Location = new Point(24, notesLblY + 18),
+                Size = new Size(520, 148),
+                BulletColor = Ps3Theme.AccentBright
+            };
+            notesPanel.SetText(string.IsNullOrWhiteSpace(_pendingUpdates[0].Notes)
+                ? T("Tidak ada catatan rilis.", "No release notes.")
+                : _pendingUpdates[0].Notes);
+            list.OnSelectionChanged = i =>
+            {
+                if (i >= 0 && i < _pendingUpdates.Count)
+                    notesPanel.SetText(string.IsNullOrWhiteSpace(_pendingUpdates[i].Notes)
+                        ? T("Tidak ada catatan rilis.", "No release notes.")
+                        : _pendingUpdates[i].Notes);
+            };
+            dlg.Controls.Add(notesPanel);
+
+            int barY = notesLblY + 148 + 26;
+            var bar = new DarkProgressBar
+            {
+                Location = new Point(24, barY),
+                Size = new Size(520, 8),
                 Visible = false
             };
             dlg.Controls.Add(bar);
 
             var statusLbl = new Label
             {
-                Location = new Point(22, 308),
-                Size = new Size(500, 18),
+                Location = new Point(24, barY + 12),
+                Size = new Size(520, 18),
                 ForeColor = Ps3Theme.AccentBright,
-                Font = new Font("Segoe UI", 8.2f),
+                Font = new Font("Segoe UI", 8.0f),
+                UseMnemonic = false,
                 Text = ""
             };
             dlg.Controls.Add(statusLbl);
 
+            int btnY = dlgH - 52;
             var btnLater = new PillButton
             {
                 Text = T("Nanti Saja", "Later"),
-                Location = new Point(22, 330),
-                Size = new Size(116, 34)
+                Location = new Point(24, btnY),
+                Size = new Size(116, 36)
             };
             btnLater.Click += (s, e) => dlg.Close();
 
             var btnOpenGh = new PillButton
             {
                 Text = "GitHub",
-                Location = new Point(146, 330),
-                Size = new Size(100, 34)
+                Location = new Point(148, btnY),
+                Size = new Size(96, 36)
             };
             btnOpenGh.Click += (s, e) =>
             {
@@ -1971,14 +2334,14 @@ namespace Ps3NativeHub
                 FillA = Ps3Theme.AccentDeep,
                 FillB = Ps3Theme.Accent,
                 ShowBorder = false,
-                Location = new Point(352, 330),
-                Size = new Size(170, 34)
+                Location = new Point(368, btnY),
+                Size = new Size(176, 36)
             };
             btnUpdate.Click += (s, e) =>
             {
                 var selected = new List<UpdateItem>();
                 for (int i = 0; i < list.Items.Count; i++)
-                    if (list.GetItemChecked(i)) selected.Add(_pendingUpdates[i]);
+                    if (list.Checked[i]) selected.Add(list.Items[i]);
                 if (selected.Count == 0)
                 {
                     MessageBox.Show(dlg, T("Pilih minimal 1 item update.", "Select at least 1 update item."), "Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -1988,8 +2351,9 @@ namespace Ps3NativeHub
                 btnUpdate.Enabled = false;
                 btnLater.Enabled = false;
                 bar.Visible = true;
-                bar.Value = 0;
-                statusLbl.Text = T("Mengunduh update...", "Downloading update...");
+                bar.Value = 12;
+                bar.Invalidate();
+                statusLbl.Text = T("Mengunduh paket update...", "Downloading update package...");
 
                 Task.Factory.StartNew(() =>
                 {
@@ -2053,6 +2417,7 @@ namespace Ps3NativeHub
                             dlg.BeginInvoke((Action)(() =>
                             {
                                 bar.Value = Math.Min(100, pct);
+                                bar.Invalidate();
                                 statusLbl.Text = string.Format(T("Selesai: {0}", "Done: {0}"), item.Title);
                             }));
                         }
@@ -2075,7 +2440,7 @@ namespace Ps3NativeHub
                             foreach (var it in selected)
                             {
                                 string body = string.IsNullOrWhiteSpace(it.Notes) ? T("Perbaikan stabilitas dan peningkatan performa.", "Stability fixes and performance improvements.") : it.Notes.Trim();
-                                wnList.Add(string.Format("[{0}] {1} ({2})\r\n{3}", it.Kind == "hub" ? "HUB" : "GAME", it.Title, it.LatestTag, body));
+                                wnList.Add(string.Format("[{0}] {1} ({2})\n{3}", it.Kind == "hub" ? "HUB" : "GAME", it.Title, it.LatestTag, body));
                             }
                             try
                             {
@@ -2083,7 +2448,7 @@ namespace Ps3NativeHub
                                 {
                                     title = T("Fitur Pembaruan Terbaru", "What's New in This Update"),
                                     version = _latestHubTag ?? AppVersion,
-                                    notes = string.Join("\r\n\r\n────────────────────\r\n\r\n", wnList)
+                                    notes = string.Join("\n\n────────────────────\n\n", wnList)
                                 };
                                 File.WriteAllText(Path.Combine(_rootDir, ".hub_whats_new.json"), _json.Serialize(wn), new UTF8Encoding(false));
                             }
@@ -2097,13 +2462,13 @@ namespace Ps3NativeHub
                             foreach (var it in selected)
                             {
                                 string body = string.IsNullOrWhiteSpace(it.Notes) ? T("Perbaikan stabilitas dan peningkatan performa.", "Stability fixes and performance improvements.") : it.Notes.Trim();
-                                wnList.Add(string.Format("[GAME] {0} ({1})\r\n{2}", it.Title, it.LatestTag, body));
+                                wnList.Add(string.Format("[GAME] {0} ({1})\n{2}", it.Title, it.LatestTag, body));
                             }
                             dlg.Close();
                             ShowWhatsNewPopup(
                                 T("Fitur Pembaruan Terbaru", "What's New in This Update"),
                                 selected.Count == 1 ? selected[0].LatestTag : selected.Count + " game",
-                                string.Join("\r\n\r\n────────────────────\r\n\r\n", wnList));
+                                string.Join("\n\n────────────────────\n\n", wnList));
                             _updatePopupShown = false;
                             CheckUpdatesAsync(false);
                         }
@@ -2131,59 +2496,64 @@ namespace Ps3NativeHub
 
         private void ShowWhatsNewPopup(string title, string version, string notes)
         {
-            var dlg = new Form
+            var dlg = CreateDarkModal(560, 420, Ps3Theme.Ok);
+
+            var badge = new Label
             {
-                Text = T("Pembaruan Berhasil - ", "Update Complete - ") + version,
-                Size = new Size(540, 380),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false,
-                BackColor = Ps3Theme.Header,
-                ForeColor = Ps3Theme.Text
+                Location = new Point(24, 22),
+                Size = new Size(40, 40),
+                BackColor = Color.Transparent
             };
+            badge.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var p = Ps3Theme.RoundRect(new RectangleF(0, 0, 39, 39), 11f))
+                using (var b = new LinearGradientBrush(new RectangleF(0, 0, 40, 40), Color.FromArgb(20, 152, 108), Ps3Theme.Ok, 45f))
+                    e.Graphics.FillPath(b, p);
+                using (var f = new Font("Segoe UI", 14f, FontStyle.Bold))
+                    TextRenderer.DrawText(e.Graphics, "\u2713", f, badge.ClientRectangle, Color.White,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            };
+            dlg.Controls.Add(badge);
 
             dlg.Controls.Add(new Label
             {
-                Text = "\u2728  " + title + " (" + version + ")",
-                Location = new Point(22, 18),
-                Size = new Size(490, 28),
-                Font = new Font("Segoe UI", 12.8f, FontStyle.Bold),
-                ForeColor = Ps3Theme.Ok
+                Text = title + "  (" + version + ")",
+                Location = new Point(76, 20),
+                Size = new Size(424, 26),
+                Font = new Font("Segoe UI", 13.0f, FontStyle.Bold),
+                ForeColor = Ps3Theme.Text,
+                UseMnemonic = false
             });
             dlg.Controls.Add(new Label
             {
                 Text = T("Update berhasil dipasang! Berikut fitur & perubahan terbaru:",
                          "Update installed successfully! Here is what changed:"),
-                Location = new Point(24, 48),
-                Size = new Size(490, 22),
+                Location = new Point(77, 46),
+                Size = new Size(440, 20),
                 Font = new Font("Segoe UI", 8.8f),
-                ForeColor = Ps3Theme.Muted
+                ForeColor = Ps3Theme.Muted,
+                UseMnemonic = false
             });
 
-            var box = new TextBox
+            var panel = new DarkChangelogPanel
             {
-                Location = new Point(22, 78),
-                Size = new Size(482, 206),
-                Multiline = true,
-                ReadOnly = true,
-                ScrollBars = ScrollBars.Vertical,
-                BackColor = Ps3Theme.Surface,
-                ForeColor = Ps3Theme.Text,
-                BorderStyle = BorderStyle.FixedSingle,
-                Font = new Font("Segoe UI", 9.0f),
-                Text = (notes ?? "").Replace("\r\n", "\n").Replace("\n", Environment.NewLine)
+                Location = new Point(24, 80),
+                Size = new Size(512, 268),
+                BulletColor = Ps3Theme.Ok
             };
-            dlg.Controls.Add(box);
+            panel.SetText(notes ?? "");
+            dlg.Controls.Add(panel);
 
             var btnOk = new PillButton
             {
                 Text = T("Oke, Mengerti", "Got It"),
-                FillA = Ps3Theme.AccentDeep,
-                FillB = Ps3Theme.Accent,
+                FillA = Color.FromArgb(18, 138, 98),
+                FillB = Ps3Theme.Ok,
+                ForeColor = Color.FromArgb(6, 22, 16),
                 ShowBorder = false,
-                Location = new Point(344, 298),
-                Size = new Size(160, 34)
+                Location = new Point(372, 366),
+                Size = new Size(164, 36)
             };
             btnOk.Click += (s, e) => dlg.Close();
             dlg.Controls.Add(btnOk);
