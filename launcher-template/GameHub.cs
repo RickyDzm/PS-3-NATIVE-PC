@@ -1161,7 +1161,7 @@ namespace Ps3NativeHub
 
     internal sealed class HubForm : Form
     {
-        private const string AppVersion = "v1.1.5";
+        private const string AppVersion = "v1.1.6";
         private const string GhRepo = "RickyDzm/PS-3-NATIVE-PC";
 
         private readonly string _rootDir;
@@ -1201,7 +1201,21 @@ namespace Ps3NativeHub
             LoadLogo();
             BuildUi();
             RenderGames();
-            Shown += (s, e) => { ActiveControl = _btnAll; CheckAndShowWhatsNew(); CheckUpdatesAsync(); };
+            Shown += (s, e) => { CleanupOldExecutable(); ActiveControl = _btnAll; CheckAndShowWhatsNew(); CheckUpdatesAsync(); };
+        }
+
+        private void CleanupOldExecutable()
+        {
+            string oldExe = Application.ExecutablePath + ".old";
+            if (!File.Exists(oldExe)) return;
+            Task.Factory.StartNew(() =>
+            {
+                for (int i = 0; i < 6; i++)
+                {
+                    try { File.Delete(oldExe); return; }
+                    catch { System.Threading.Thread.Sleep(500); }
+                }
+            });
         }
 
         private string Lang { get { return string.IsNullOrEmpty(_state.language) ? "id" : _state.language; } }
