@@ -1161,7 +1161,7 @@ namespace Ps3NativeHub
 
     internal sealed class HubForm : Form
     {
-        private const string AppVersion = "v1.1.6";
+        private const string AppVersion = "v1.1.7";
         private const string GhRepo = "RickyDzm/PS-3-NATIVE-PC";
 
         private readonly string _rootDir;
@@ -1177,7 +1177,7 @@ namespace Ps3NativeHub
         private Label _searchClear;
         private Panel _searchWrap;
         private bool _searchFocused;
-        private PillButton _btnAll, _btnFav, _btnInst, _btnUpd, _btnSort, _btnLang, _btnHubUpdate;
+        private PillButton _btnAll, _btnFav, _btnInst, _btnUpd, _btnSort, _btnLang, _btnHubUpdate, _btnChangelog;
         private Label _subLbl, _statGames, _statDiscs, _statTime, _statSaves, _statBackend;
         private string _filter = "all";
         private Image _logo;
@@ -1431,6 +1431,7 @@ namespace Ps3NativeHub
                 _searchPlaceholder.Text = T("Cari judul / Title ID...", "Search title / Title ID...");
                 _btnSort.Text = SortButtonLabel();
                 if (_pendingUpdates.Count == 0) _btnHubUpdate.Text = T("Cek Update", "Check Update");
+                if (_btnChangelog != null) _btnChangelog.Text = T("Riwayat", "Changelog");
                 RenderGames();
             };
             header.Controls.Add(_btnLang);
@@ -1450,6 +1451,22 @@ namespace Ps3NativeHub
             _statSaves = MakeStatLabel(448, Ps3Theme.AccentBright);
             _statBackend = MakeStatLabel(580, Ps3Theme.Muted);
             strip.Controls.AddRange(new Control[] { _statGames, _statDiscs, _statTime, _statSaves, _statBackend });
+
+            _btnChangelog = new PillButton
+            {
+                Text = T("Riwayat", "Changelog"),
+                FillA = Color.FromArgb(20, 29, 48),
+                FillB = Color.FromArgb(20, 29, 48),
+                BorderColor = Color.FromArgb(44, 62, 92),
+                ShowBorder = true,
+                Size = new Size(92, 22),
+                Location = new Point(ClientSize.Width - 280, 6),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Font = new Font("Segoe UI", 7.6f, FontStyle.Bold),
+                ForeColor = Ps3Theme.Muted
+            };
+            _btnChangelog.Click += (s, e) => ShowChangelogPopup();
+            strip.Controls.Add(_btnChangelog);
 
             _btnHubUpdate = new PillButton
             {
@@ -1509,6 +1526,7 @@ namespace Ps3NativeHub
                 SaveState();
                 _btnSort.Text = SortButtonLabel();
                 if (_pendingUpdates.Count == 0) _btnHubUpdate.Text = T("Cek Update", "Check Update");
+                if (_btnChangelog != null) _btnChangelog.Text = T("Riwayat", "Changelog");
                 RenderGames();
             };
             bar.Controls.Add(_btnSort);
@@ -2707,6 +2725,122 @@ namespace Ps3NativeHub
             };
             btnOk.Click += (s, e) => dlg.Close();
             dlg.Controls.Add(btnOk);
+            dlg.ShowDialog(this);
+        }
+
+        private void ShowChangelogPopup()
+        {
+            string history = string.Join("\n", new[]
+            {
+                "[HUB] v1.1.7 (Terbaru)",
+                "- Tambah tombol Riwayat / Changelog untuk melihat seluruh daftar pembaruan dari semua versi",
+                "- Tambah file dokumentasi CHANGELOG.md di repository GitHub",
+                "",
+                "────────────────────",
+                "[HUB] v1.1.6",
+                "- Pembersihan otomatis file PS3 Native Hub.exe.old setelah self-update berhasil",
+                "- Rilis versi lama di GitHub Releases kini selalu dibersihkan otomatis sehingga hanya versi terbaru yang tampil",
+                "",
+                "────────────────────",
+                "[HUB] v1.1.5",
+                "- Redesign total modal Settings (borderless dark-glass PS3 XMB, tanpa title bar putih Windows)",
+                "- Ganti dropdown ComboBox putih dengan 2 tombol pill modern: D3D12 (Windows) / Vulkan",
+                "- Hapus tombol WORKFLOW.md dan Releases\\ dari Settings",
+                "- Redesign total modal Saves agar seragam dark-glass PS3 XMB",
+                "",
+                "────────────────────",
+                "[HUB] v1.1.4",
+                "- Pisahkan fungsi tombol: Refresh hanya memuat ulang daftar game lokal (tanpa pop-up update)",
+                "- Tambah tombol khusus Cek Update / Check Update di kanan stats strip",
+                "",
+                "────────────────────",
+                "[HUB] v1.1.3",
+                "- Ganti MessageBox putih bawaan Windows saat klik Cek Update dengan modal dark-glass custom",
+                "- Dukungan Bahasa Indonesia & Inggris mengikuti toggle BHS: ID / EN",
+                "",
+                "────────────────────",
+                "[HUB] v1.1.2",
+                "- Perbaiki perbandingan versi di CheckUpdatesAsync dengan SemVer numerik (IsNewerVersion) agar tidak menawarkan downgrade",
+                "",
+                "────────────────────",
+                "[HUB] v1.1.1",
+                "- Redesign total pop-up Notifikasi Update & Fitur Pembaruan Terbaru (borderless dark-glass, sudut membulat, bisa di-drag)",
+                "- Hapus scrollbar putih & kursor berkedip, diganti scrollbar tipis biru gelap custom",
+                "- Daftar update berupa kartu modern dengan checkbox rounded, badge HUB/GAME, diff versi & pill ukuran MB",
+                "- Perbaiki bug simbol '&' yang hilang di subtitle (UseMnemonic = false)",
+                "",
+                "────────────────────",
+                "[HUB] v1.1.0",
+                "- Tema baru PS3 XMB (obsidian + electric PlayStation blue)",
+                "- Empty state kartu sambutan dengan 3 tombol aksi cepat",
+                "- Search pill dengan ikon kaca pembesar, placeholder & tombol hapus",
+                "- Stats strip (Game, Disc Siap, Playtime, Saves, Backend D3D12/Vulkan)",
+                "- Parser PARAM.SFO & deteksi EBOOT.BIN (ELF vs SELF)",
+                "- Manajer Saves (+ Backup Saves ZIP) & modal Settings global",
+                "- Pelacakan Playtime & Terakhir Main + 4 mode sortir",
+                "- Notifikasi & pop-up auto-updater + pop-up What's New otomatis setelah update",
+                "",
+                "────────────────────",
+                "[HUB] v1.0.0",
+                "- Rilis awal PS3 Native PC Hub & struktur proyek ps3-native-recomp",
+                "- Integrasi engine sp00nznet/ps3recomp (clang-cl 23.1.7 + MSVC + CMake + Ninja)"
+            });
+
+            var dlg = CreateDarkModal(600, 500, Ps3Theme.AccentBright);
+
+            var badge = new Label { Location = new Point(24, 22), Size = new Size(40, 40), BackColor = Color.Transparent };
+            badge.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var p = Ps3Theme.RoundRect(new RectangleF(0, 0, 39, 39), 11f))
+                using (var b = new LinearGradientBrush(new RectangleF(0, 0, 40, 40), Ps3Theme.AccentDeep, Ps3Theme.AccentBright, 45f))
+                    e.Graphics.FillPath(b, p);
+                using (var f = new Font("Segoe UI", 13f, FontStyle.Bold))
+                    TextRenderer.DrawText(e.Graphics, "\u2630", f, badge.ClientRectangle, Color.White,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            };
+            dlg.Controls.Add(badge);
+
+            dlg.Controls.Add(new Label
+            {
+                Text = T("Riwayat Pembaruan (Changelog)", "Update History (Changelog)"),
+                Location = new Point(76, 20),
+                Size = new Size(460, 26),
+                Font = new Font("Segoe UI", 13.2f, FontStyle.Bold),
+                ForeColor = Ps3Theme.Text,
+                UseMnemonic = false
+            });
+            dlg.Controls.Add(new Label
+            {
+                Text = T("Daftar lengkap fitur & perbaikan dari semua versi PS3 Native PC Hub.",
+                         "Complete list of features & fixes across all PS3 Native PC Hub versions."),
+                Location = new Point(77, 46),
+                Size = new Size(460, 20),
+                Font = new Font("Segoe UI", 8.6f),
+                ForeColor = Ps3Theme.Muted,
+                UseMnemonic = false
+            });
+
+            var panel = new DarkChangelogPanel
+            {
+                Location = new Point(24, 80),
+                Size = new Size(552, 348),
+                BulletColor = Ps3Theme.AccentBright
+            };
+            panel.SetText(history);
+            dlg.Controls.Add(panel);
+
+            var btnClose = new PillButton
+            {
+                Text = T("Tutup", "Close"),
+                FillA = Ps3Theme.AccentDeep,
+                FillB = Ps3Theme.Accent,
+                ShowBorder = false,
+                Location = new Point(428, 444),
+                Size = new Size(148, 36)
+            };
+            btnClose.Click += (s, e) => dlg.Close();
+            dlg.Controls.Add(btnClose);
             dlg.ShowDialog(this);
         }
 

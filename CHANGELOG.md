@@ -1,0 +1,50 @@
+# Changelog — PS3 Native PC Hub
+
+Riwayat lengkap seluruh pembaruan **PS3 Native PC Hub** dari rilis awal hingga versi terbaru.
+
+## v1.1.7
+- Tambah tombol **Riwayat / Changelog** di dalam Hub untuk melihat daftar pembaruan dari semua versi
+- Tambah file dokumentasi `CHANGELOG.md` di repository
+
+## v1.1.6
+- Pembersihan otomatis file `PS3 Native Hub.exe.old` di latar belakang setelah self-update berhasil
+- Rilis versi lama di GitHub Releases kini selalu dibersihkan otomatis sehingga hanya versi terbaru yang tampil
+
+## v1.1.5
+- Redesign total modal **Settings** (borderless dark-glass PS3 XMB, tanpa title bar putih Windows)
+- Ganti dropdown `ComboBox` putih dengan 2 tombol pill modern: **D3D12 (Windows)** / **Vulkan**
+- Hapus tombol `WORKFLOW.md` dan `Releases\` dari Settings
+- Redesign total modal **Saves** agar seragam dark-glass PS3 XMB (tanpa popup putih Windows)
+
+## v1.1.4
+- Pisahkan fungsi tombol: **Refresh** kini hanya memuat ulang daftar game lokal (tanpa pop-up update)
+- Tambah tombol khusus **Cek Update / Check Update** di kanan stats strip untuk mengecek rilis GitHub & membuka pop-up update
+
+## v1.1.3
+- Ganti `MessageBox` putih bawaan Windows saat klik Cek Update ("Sudah Versi Terbaru") dengan modal dark-glass PS3 XMB custom (`ShowInfoPopup`)
+- Dukungan Bahasa Indonesia & Inggris mengikuti toggle `BHS: ID / EN`
+
+## v1.1.2
+- Perbaiki bug perbandingan versi di `CheckUpdatesAsync` menggunakan perbandingan SemVer numerik (`IsNewerVersion`) agar tidak pernah menawarkan downgrade ke versi lama
+
+## v1.1.1
+- Redesign total pop-up **Notifikasi Update** & **Fitur Pembaruan Terbaru** (borderless dark-glass, sudut membulat, border glow, bisa di-drag)
+- Hapus scrollbar putih bawaan Windows & kursor berkedip, diganti scrollbar tipis biru gelap custom
+- Daftar update kini berupa kartu modern dengan checkbox rounded, badge `HUB`/`GAME`, diff versi & pill ukuran MB
+- Perbaiki bug simbol `&` yang hilang di subtitle (`UseMnemonic = false`)
+
+## v1.1.0
+- Tema baru **PS3 XMB** (obsidian + electric PlayStation blue)
+- Empty state kartu sambutan dengan 3 tombol aksi cepat
+- Search pill dengan ikon kaca pembesar, placeholder & tombol hapus (`×`)
+- Stats strip (Game, Disc Siap, Playtime, Saves, Backend `D3D12`/`Vulkan`)
+- Parser `PARAM.SFO` & deteksi `EBOOT.BIN` (`ELF` vs `SELF`)
+- Manajer **Saves** (+ Backup Saves ZIP) & modal **Settings** global
+- Pelacakan Playtime & Terakhir Main + 4 mode sortir
+- Notifikasi & pop-up auto-updater untuk Hub & game
+- Pop-up **Fitur Pembaruan Terbaru (What's New)** otomatis setelah update
+
+## v1.0.0
+- Rilis awal **PS3 Native PC Hub** & struktur proyek `ps3-native-recomp`
+- Integrasi engine static recompilation `sp00nznet/ps3recomp` (`clang-cl 23.1.7` + MSVC + CMake + Ninja)
+- Template `GameHub.cs`, `GameLauncher.cs`, `publish_update.ps1`, `env.ps1`, dan `docs/WORKFLOW.md`
