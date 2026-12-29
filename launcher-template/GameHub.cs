@@ -37,6 +37,13 @@ namespace Ps3NativeHub
         public string updatedAt { get; set; }
     }
 
+    internal sealed class WhatsNewRecord
+    {
+        public string title { get; set; }
+        public string version { get; set; }
+        public string notes { get; set; }
+    }
+
     internal sealed class UpdateItem
     {
         public string Kind;       // "hub" or "game"
@@ -894,7 +901,7 @@ namespace Ps3NativeHub
             LoadLogo();
             BuildUi();
             RenderGames();
-            Shown += (s, e) => { ActiveControl = _btnAll; CheckUpdatesAsync(); };
+            Shown += (s, e) => { ActiveControl = _btnAll; CheckAndShowWhatsNew(); CheckUpdatesAsync(); };
         }
 
         private string Lang { get { return string.IsNullOrEmpty(_state.language) ? "id" : _state.language; } }
@@ -2064,14 +2071,39 @@ namespace Ps3NativeHub
                         }
                         if (restartHub)
                         {
-                            MessageBox.Show(dlg, T("Update Hub selesai! Aplikasi akan dimulai ulang.", "Hub updated! The app will now restart."), "Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            var wnList = new List<string>();
+                            foreach (var it in selected)
+                            {
+                                string body = string.IsNullOrWhiteSpace(it.Notes) ? T("Perbaikan stabilitas dan peningkatan performa.", "Stability fixes and performance improvements.") : it.Notes.Trim();
+                                wnList.Add(string.Format("[{0}] {1} ({2})\r\n{3}", it.Kind == "hub" ? "HUB" : "GAME", it.Title, it.LatestTag, body));
+                            }
+                            try
+                            {
+                                var wn = new WhatsNewRecord
+                                {
+                                    title = T("Fitur Pembaruan Terbaru", "What's New in This Update"),
+                                    version = _latestHubTag ?? AppVersion,
+                                    notes = string.Join("\r\n\r\n────────────────────\r\n\r\n", wnList)
+                                };
+                                File.WriteAllText(Path.Combine(_rootDir, ".hub_whats_new.json"), _json.Serialize(wn), new UTF8Encoding(false));
+                            }
+                            catch { }
                             try { Process.Start(Application.ExecutablePath); } catch { }
                             Application.Exit();
                         }
                         else
                         {
-                            MessageBox.Show(dlg, T("Semua update terpilih berhasil dipasang!", "All selected updates installed successfully!"), "Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            var wnList = new List<string>();
+                            foreach (var it in selected)
+                            {
+                                string body = string.IsNullOrWhiteSpace(it.Notes) ? T("Perbaikan stabilitas dan peningkatan performa.", "Stability fixes and performance improvements.") : it.Notes.Trim();
+                                wnList.Add(string.Format("[GAME] {0} ({1})\r\n{2}", it.Title, it.LatestTag, body));
+                            }
                             dlg.Close();
+                            ShowWhatsNewPopup(
+                                T("Fitur Pembaruan Terbaru", "What's New in This Update"),
+                                selected.Count == 1 ? selected[0].LatestTag : selected.Count + " game",
+                                string.Join("\r\n\r\n────────────────────\r\n\r\n", wnList));
                             _updatePopupShown = false;
                             CheckUpdatesAsync(false);
                         }
@@ -2080,6 +2112,81 @@ namespace Ps3NativeHub
             };
 
             dlg.Controls.AddRange(new Control[] { btnLater, btnOpenGh, btnUpdate });
+            dlg.ShowDialog(this);
+        }
+
+        private void CheckAndShowWhatsNew()
+        {
+            string wnPath = Path.Combine(_rootDir, ".hub_whats_new.json");
+            if (!File.Exists(wnPath)) return;
+            try
+            {
+                var wn = _json.Deserialize<WhatsNewRecord>(File.ReadAllText(wnPath, Encoding.UTF8));
+                File.Delete(wnPath);
+                if (wn != null && !string.IsNullOrWhiteSpace(wn.notes))
+                    ShowWhatsNewPopup(wn.title ?? T("Fitur Pembaruan Terbaru", "What's New"), wn.version ?? AppVersion, wn.notes);
+            }
+            catch { try { File.Delete(wnPath); } catch { } }
+        }
+
+        private void ShowWhatsNewPopup(string title, string version, string notes)
+        {
+            var dlg = new Form
+            {
+                Text = T("Pembaruan Berhasil - ", "Update Complete - ") + version,
+                Size = new Size(540, 380),
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                BackColor = Ps3Theme.Header,
+                ForeColor = Ps3Theme.Text
+            };
+
+            dlg.Controls.Add(new Label
+            {
+                Text = "\u2728  " + title + " (" + version + ")",
+                Location = new Point(22, 18),
+                Size = new Size(490, 28),
+                Font = new Font("Segoe UI", 12.8f, FontStyle.Bold),
+                ForeColor = Ps3Theme.Ok
+            });
+            dlg.Controls.Add(new Label
+            {
+                Text = T("Update berhasil dipasang! Berikut fitur & perubahan terbaru:",
+                         "Update installed successfully! Here is what changed:"),
+                Location = new Point(24, 48),
+                Size = new Size(490, 22),
+                Font = new Font("Segoe UI", 8.8f),
+                ForeColor = Ps3Theme.Muted
+            });
+
+            var box = new TextBox
+            {
+                Location = new Point(22, 78),
+                Size = new Size(482, 206),
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                BackColor = Ps3Theme.Surface,
+                ForeColor = Ps3Theme.Text,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9.0f),
+                Text = (notes ?? "").Replace("\r\n", "\n").Replace("\n", Environment.NewLine)
+            };
+            dlg.Controls.Add(box);
+
+            var btnOk = new PillButton
+            {
+                Text = T("Oke, Mengerti", "Got It"),
+                FillA = Ps3Theme.AccentDeep,
+                FillB = Ps3Theme.Accent,
+                ShowBorder = false,
+                Location = new Point(344, 298),
+                Size = new Size(160, 34)
+            };
+            btnOk.Click += (s, e) => dlg.Close();
+            dlg.Controls.Add(btnOk);
             dlg.ShowDialog(this);
         }
 
