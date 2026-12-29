@@ -1161,7 +1161,7 @@ namespace Ps3NativeHub
 
     internal sealed class HubForm : Form
     {
-        private const string AppVersion = "v1.1.2";
+        private const string AppVersion = "v1.1.3";
         private const string GhRepo = "RickyDzm/PS-3-NATIVE-PC";
 
         private readonly string _rootDir;
@@ -2157,9 +2157,10 @@ namespace Ps3NativeHub
                                 }
                                 else if (manualCheck && updates.Count == 0)
                                 {
-                                    MessageBox.Show(this,
-                                        string.Format(T("Semua sudah versi terbaru ({0}).", "Everything is up to date ({0})."), AppVersion),
-                                        T("Cek Update", "Check Updates"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                                    ShowInfoPopup(
+                                        T("Sudah Versi Terbaru!", "You're Up to Date!"),
+                                        string.Format(T("PS3 Native PC Hub ({0}) dan seluruh game Anda sudah berada di versi terbaru.",
+                                                        "PS3 Native PC Hub ({0}) and all your games are on the latest version."), AppVersion));
                                 }
                             }));
                         }
@@ -2574,6 +2575,61 @@ namespace Ps3NativeHub
                 ShowBorder = false,
                 Location = new Point(372, 366),
                 Size = new Size(164, 36)
+            };
+            btnOk.Click += (s, e) => dlg.Close();
+            dlg.Controls.Add(btnOk);
+            dlg.ShowDialog(this);
+        }
+
+        private void ShowInfoPopup(string title, string message)
+        {
+            var dlg = CreateDarkModal(440, 198, Ps3Theme.Ok);
+
+            var badge = new Label
+            {
+                Location = new Point(24, 24),
+                Size = new Size(40, 40),
+                BackColor = Color.Transparent
+            };
+            badge.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var p = Ps3Theme.RoundRect(new RectangleF(0, 0, 39, 39), 11f))
+                using (var b = new LinearGradientBrush(new RectangleF(0, 0, 40, 40), Color.FromArgb(20, 152, 108), Ps3Theme.Ok, 45f))
+                    e.Graphics.FillPath(b, p);
+                using (var f = new Font("Segoe UI", 14f, FontStyle.Bold))
+                    TextRenderer.DrawText(e.Graphics, "\u2713", f, badge.ClientRectangle, Color.White,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            };
+            dlg.Controls.Add(badge);
+
+            dlg.Controls.Add(new Label
+            {
+                Text = title,
+                Location = new Point(76, 22),
+                Size = new Size(310, 26),
+                Font = new Font("Segoe UI", 12.6f, FontStyle.Bold),
+                ForeColor = Ps3Theme.Text,
+                UseMnemonic = false
+            });
+            dlg.Controls.Add(new Label
+            {
+                Text = message,
+                Location = new Point(77, 50),
+                Size = new Size(338, 48),
+                Font = new Font("Segoe UI", 9.0f),
+                ForeColor = Ps3Theme.Muted,
+                UseMnemonic = false
+            });
+
+            var btnOk = new PillButton
+            {
+                Text = T("Oke", "OK"),
+                FillA = Ps3Theme.AccentDeep,
+                FillB = Ps3Theme.Accent,
+                ShowBorder = false,
+                Location = new Point(292, 140),
+                Size = new Size(124, 34)
             };
             btnOk.Click += (s, e) => dlg.Close();
             dlg.Controls.Add(btnOk);
