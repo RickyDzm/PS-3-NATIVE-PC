@@ -7,6 +7,7 @@ Checklist & alur standar dari salinan legal game PS3 (`EBOOT.BIN` / `PS3_GAME` /
 ## Prasyarat & Path Penting
 
 - **Aturan Versi & Rilis:** Selalu naikkan versi (`launcher-template\version.txt`, mis. `v1.0.0` → `v1.0.1` untuk perubahan kecil / `v1.1.0` untuk fitur baru) pada **setiap** pembaruan. Setelah rilis baru diterbitkan (`--latest`), **hapus rilis & tag versi lama** (`gh release delete <tag-lama> --yes --cleanup-tag`) agar halaman GitHub Releases selalu bersih hanya menampilkan versi terbaru.
+- **Aturan Framerate Tinggi (Tanpa Kunci 30/60 FPS):** Jangan pernah mengunci port game secara permanen hanya di `30` atau `60 FPS`. Selalu audit loop waktu/fisika (`delta-time` vs *fixed timestep*) pada tiap game agar mendukung opsi **`60 / 120 / 144 / Uncapped FPS`** secara aman — **tanpa** mempercepat gameplay (*fast-forward*), merusak fisika, audio, cutscene, atau timer. Gunakan patch *timestep* / *delta-time* per-game bila fisika terikat pada framerate asli.
 
 - **Root proyek:** `D:\2. Kerjaan AI\PS 3 NATIVE`
 - **Repo utama:** `D:\2. Kerjaan AI\PS 3 NATIVE\ps3-native-recomp` (branch `main`, remote `https://github.com/RickyDzm/PS-3-NATIVE-PC.git`)
