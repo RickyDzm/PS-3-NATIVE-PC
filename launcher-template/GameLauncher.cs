@@ -581,7 +581,7 @@ namespace Ps3NativeLauncher
 
     internal sealed class LauncherForm : Form
     {
-        private const string AppVersion = "v1.3.0";
+        private const string AppVersion = "v1.3.1";
         private readonly string _rootDir, _gameDir, _settingsPath;
         private readonly JavaScriptSerializer _json = new JavaScriptSerializer();
         private GameManifest _manifest;
@@ -1648,59 +1648,54 @@ namespace Ps3NativeLauncher
             if (!File.Exists(path)) SaveKeybindsIni();
         }
 
+        private string ResolveEbootElf()
+        {
+            string d = _settings.discPath;
+            if (string.IsNullOrEmpty(d)) d = _manifest.defaultDisc;
+            if (string.IsNullOrEmpty(d)) return "";
+            if (File.Exists(d) && d.EndsWith(".elf", StringComparison.OrdinalIgnoreCase)) return d;
+            if (Directory.Exists(d))
+            {
+                string[] cands = {
+                    Path.Combine(d, "USRDIR", "EBOOT.elf"),
+                    Path.Combine(d, "PS3_GAME", "USRDIR", "EBOOT.elf"),
+                    Path.Combine(d, "EBOOT.elf")
+                };
+                foreach (var c in cands) if (File.Exists(c)) return c;
+            }
+            return "";
+        }
+
         private void LaunchRunner()
         {
             SaveSettings();
             string rp = Path.Combine(_rootDir, string.IsNullOrEmpty(_manifest.runner) ? @"bin\ps3run.exe" : _manifest.runner);
-            EnsureKeyMapIni(Path.GetDirectoryName(rp));
-            EnsureKeybindsIni();
             if (!File.Exists(rp))
             {
                 MessageBox.Show(this, "Executable tidak ditemukan:\n" + rp, "Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+            string elf = ResolveEbootElf();
+            if (string.IsNullOrEmpty(elf) || !File.Exists(elf))
+            {
+                MessageBox.Show(this, "EBOOT.elf tidak ditemukan di path game:\n" + (_settings.discPath ?? _manifest.defaultDisc), "Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
             string savesDir = Path.Combine(_rootDir, string.IsNullOrEmpty(_manifest.memcardDir) ? "saves" : _manifest.memcardDir);
             Directory.CreateDirectory(savesDir);
 
-            var args = new List<string>();
-            args.Add("--no-launcher");
-            if (_cheatSections.Count > 0)
-                args.Add("--debug-port " + CheatDebugPort);
-            string scphBios = Path.Combine(Path.GetDirectoryName(rp) ?? _rootDir, "bios", "SCPH1001.BIN");
-            if (File.Exists(scphBios))
-                args.Add("--bios \"" + scphBios + "\"");
-            if (!string.IsNullOrEmpty(_settings.discPath) && File.Exists(_settings.discPath))
-                args.Add("--disc \"" + _settings.discPath + "\"");
-            args.Add("--memcard-dir \"" + savesDir + "\"");
-            if (!string.IsNullOrEmpty(_manifest.title))
-                args.Add("--window-title \"" + _manifest.title.Replace("\"", "") + "\"");
-            string gpu = (_settings.backend ?? "").ToLowerInvariant();
-            if (gpu.Contains("software")) args.Add("--renderer software");
-            else if (gpu.Contains("opengl") || gpu.Contains("auto")) args.Add("--renderer gl");
-
             try
             {
-                var psi = new ProcessStartInfo(rp, string.Join(" ", args.ToArray()))
+                var psi = new ProcessStartInfo(rp, "\"" + elf + "\"")
                 {
                     WorkingDirectory = Path.GetDirectoryName(rp) ?? _rootDir,
                     UseShellExecute = false
                 };
-                int sc = _settings.scale >= 1 && _settings.scale <= 4 ? _settings.scale : 2;
-                psi.EnvironmentVariables["PSX_INTERNAL_RESOLUTION"] = sc + "x";
-                psi.EnvironmentVariables["PSX_VSYNC"] = "0";
-                psi.EnvironmentVariables["PSX_X_LOG_ASYNC"] = "1";
-                psi.EnvironmentVariables["PSX_X_AUDIO_FAST_RESUME"] = "1";
-                psi.EnvironmentVariables["PSX_LOW_LATENCY_INPUT"] = "1";
-                if (File.Exists(scphBios))
-                {
-                    psi.EnvironmentVariables["PSX_BIOS_HLE"] = "1";
-                    psi.EnvironmentVariables["PSX_BIOS_HLE_KEEP_INTRO"] = "0";
-                }
-                if (_cheatSections.Count > 0)
-                    psi.EnvironmentVariables["PSX_DEBUG_SERVER"] = "1";
+                if (!string.IsNullOrEmpty(_manifest.title))
+                    psi.EnvironmentVariables["PS3_TITLE"] = _manifest.title;
+                psi.EnvironmentVariables["PS3_TARGET_FPS"] = "0";   /* uncapped / high-FPS default */
+                psi.EnvironmentVariables["SPU_JOB_INTERP"] = "1";   /* fallback interpreter for raw SPURS jobs */
                 _gameProc = Process.Start(psi);
-                StartF1Watcher(savesDir);
-                if (_cheatSections.Count > 0) StartCheatLoop();
             }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, "Launch Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }

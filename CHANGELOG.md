@@ -2,6 +2,10 @@
 
 Riwayat lengkap seluruh pembaruan **PS3 Native PC Hub** dari rilis awal hingga versi terbaru.
 
+## v1.3.1
+- Perbaiki `GameLauncher.cs` agar meluncurkan executable native PS3 (`ps3run.exe "<EBOOT.elf>"`) — menghapus seluruh argumen lama warisan PS1 (`--bios`, `--memcard-dir`, `PSX_*`)
+- Otomatis aktifkan `PS3_TARGET_FPS=0` (uncapped/high-FPS) dan `SPU_JOB_INTERP=1` (fallback interpreter SPU untuk SPURS raw job `JOBCRT Ver14`)
+
 ## v1.3.0
 - Toggle tampilan **Grid / List** di samping tombol **Urut**
 - **Drag & Drop** folder `PS3_GAME`, `PARAM.SFO`, `.iso`, atau `.pkg` langsung ke jendela Hub

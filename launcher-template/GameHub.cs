@@ -1303,7 +1303,7 @@ namespace Ps3NativeHub
 
     internal sealed class HubForm : Form
     {
-        private const string AppVersion = "v1.3.0";
+        private const string AppVersion = "v1.3.1";
         private const string GhRepo = "RickyDzm/PS-3-NATIVE-PC";
 
         private readonly string _rootDir;
@@ -3566,7 +3566,12 @@ namespace Ps3NativeHub
         {
             string history = string.Join("\n", new[]
             {
-                "[HUB] v1.3.0 (Terbaru)",
+                "[HUB] v1.3.1 (Terbaru)",
+                "- Perbaiki GameLauncher.cs agar meluncurkan native PS3 (ps3run.exe \"<EBOOT.elf>\") tanpa argumen warisan PS1",
+                "- Otomatis teruskan PS3_TARGET_FPS=0 (uncapped) & SPU_JOB_INTERP=1 untuk SPURS raw job",
+                "",
+                "────────────────────",
+                "[HUB] v1.3.0",
                 "- Toggle tampilan Grid / List di samping tombol Urut",
                 "- Drag & Drop folder PS3_GAME, PARAM.SFO, .iso atau .pkg langsung ke jendela Hub",
                 "- Auto-backup folder saves ke Backups\\ otomatis sebelum update game",
