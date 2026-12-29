@@ -2,6 +2,16 @@
 
 Riwayat lengkap seluruh pembaruan **PS3 Native PC Hub** dari rilis awal hingga versi terbaru.
 
+## v1.2.0
+- Tab **Katalog** + tombol **Install** game langsung dari GitHub Releases
+- **Hero Spotlight** *"Lanjutkan Bermain"* di atas daftar game
+- **Menu klik kanan kartu game** (Mainkan, Buka Launcher, Buat Shortcut Desktop, Buka Folder Save, Verifikasi File, Hapus Game dengan simpan save)
+- Indikator **Gamepad / XInput** live di stats strip (`Gamepad: OK` / `-`)
+- Navigasi keyboard **Big Picture** (Panah, `Enter`, `Esc`)
+- Notifikasi **Toast** dark-glass ringkas di pojok kanan bawah
+- Toggle **Auto-Check Update** & cek prasyarat PC (**D3D12**, **Vulkan**, **VC++ x64**) di modal **Settings**
+- Sinkronisasi parser **`PARAM.SFO`** & deteksi `EBOOT.BIN` (`ELF`/`SELF`) di `GameLauncher.cs`
+
 ## v1.1.7
 - Tambah tombol **Riwayat / Changelog** di dalam Hub untuk melihat daftar pembaruan dari semua versi
 - Tambah file dokumentasi `CHANGELOG.md` di repository

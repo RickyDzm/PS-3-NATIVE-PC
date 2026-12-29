@@ -73,6 +73,7 @@ namespace Ps3NativeHub
         public string sortBy { get; set; }
         public string lastDiscDir { get; set; }
         public string defaultBackend { get; set; }
+        public bool? autoCheckUpdates { get; set; }
         public Dictionary<string, GamePlayStat> stats { get; set; }
     }
 
@@ -95,6 +96,13 @@ namespace Ps3NativeHub
         public string Initials;
         public bool HasDisc;
         public bool IsInstalled;
+        public bool IsRemote;
+        public string RemoteTag;
+        public string AssetUrl;
+        public string AssetName;
+        public long AssetSize;
+        public string ReleaseUrl;
+        public string Notes;
         public int CheatCount;
         public int StateCount;
         public long PlaySeconds;
@@ -347,6 +355,7 @@ namespace Ps3NativeHub
         public Action<CatalogGame> OnOpenLauncher;
         public Action<CatalogGame> OnOpenFolder;
         public Action<CatalogGame> OnToggleFav;
+        public Action<CatalogGame, Point> OnContextMenu;
 
         private Image _banner;
         private Image _icon;
@@ -359,7 +368,7 @@ namespace Ps3NativeHub
             IsFav = stat != null && stat.favorite;
             HasUpdate = hasUpdate;
             PlaytimeLabel = (stat != null && stat.playSeconds > 0) ? Ps3Theme.FormatPlaytime(stat.playSeconds) : "";
-            StatusBadge = g.HasDisc ? "DISC \u2713" : (g.IsInstalled ? "SIAP" : "BELUM");
+            StatusBadge = g.IsRemote ? "KATALOG" : (g.HasDisc ? "DISC \u2713" : (g.IsInstalled ? "SIAP" : "BELUM"));
 
             string bp = Path.Combine(folderPath, "game", "banner.jpg");
             if (!File.Exists(bp)) bp = Path.Combine(folderPath, "game", "banner.png");
@@ -436,7 +445,7 @@ namespace Ps3NativeHub
                 }
 
                 // Top-left status badge
-                Color badgeCol = Game.HasDisc ? Ps3Theme.Ok : (Game.IsInstalled ? Ps3Theme.AccentBright : Ps3Theme.Warn);
+                Color badgeCol = Game.IsRemote ? Ps3Theme.AccentBright : (Game.HasDisc ? Ps3Theme.Ok : (Game.IsInstalled ? Ps3Theme.AccentBright : Ps3Theme.Warn));
                 var badgeRect = new RectangleF(10, 10, 72, 21);
                 using (var bp = Ps3Theme.Pill(badgeRect))
                 using (var br = new SolidBrush(Color.FromArgb(210, 9, 12, 20)))
@@ -500,8 +509,13 @@ namespace Ps3NativeHub
 
                 // Feature chips
                 var chips = new List<string>();
-                if (Game.CheatCount > 0) chips.Add(Game.CheatCount + " Patch");
-                if (Game.StateCount > 0) chips.Add(Game.StateCount + " Save");
+                if (Game.IsRemote && Game.AssetSize > 0)
+                    chips.Add(string.Format("{0:0.0} MB", Game.AssetSize / (1024.0 * 1024.0)));
+                else
+                {
+                    if (Game.CheatCount > 0) chips.Add(Game.CheatCount + " Patch");
+                    if (Game.StateCount > 0) chips.Add(Game.StateCount + " Save");
+                }
                 chips.Add("Native x64");
                 float cx = 14f;
                 using (var fChip = new Font("Segoe UI", 7.1f, FontStyle.Bold))
@@ -554,6 +568,35 @@ namespace Ps3NativeHub
         private int _hoverIdx = -1;
         private int _hoverBtn = -1;
         private int _hoverEmptyBtn = -1;
+        private int _selectedIdx = -1;
+        private int _cols = 1;
+
+        public void MoveSelection(Keys key)
+        {
+            if (_cards.Count == 0) return;
+            if (_selectedIdx < 0) _selectedIdx = 0;
+            else if (key == Keys.Right) _selectedIdx = Math.Min(_cards.Count - 1, _selectedIdx + 1);
+            else if (key == Keys.Left) _selectedIdx = Math.Max(0, _selectedIdx - 1);
+            else if (key == Keys.Down) _selectedIdx = Math.Min(_cards.Count - 1, _selectedIdx + _cols);
+            else if (key == Keys.Up) _selectedIdx = Math.Max(0, _selectedIdx - _cols);
+            var cb = _cards[_selectedIdx].Bounds;
+            if (cb.Top < _scrollY) _scrollY = Math.Max(0, cb.Top - 16);
+            else if (cb.Bottom > _scrollY + Height) _scrollY = Math.Min(_maxScroll, cb.Bottom - Height + 16);
+            Invalidate();
+        }
+
+        public bool ActivateSelection()
+        {
+            if (_selectedIdx < 0 || _selectedIdx >= _cards.Count) return false;
+            var c = _cards[_selectedIdx];
+            if (c.OnPlay != null) c.OnPlay(c.Game);
+            return true;
+        }
+
+        public void ClearSelection()
+        {
+            if (_selectedIdx != -1) { _selectedIdx = -1; Invalidate(); }
+        }
 
         private Rectangle _emptyBtnPrimary;
         private Rectangle _emptyBtnSec1;
@@ -581,6 +624,7 @@ namespace Ps3NativeHub
             _scrollY = 0;
             _hoverIdx = -1;
             _hoverBtn = -1;
+            _selectedIdx = -1;
             LayoutGrid();
             if (IsHandleCreated)
             {
@@ -601,6 +645,7 @@ namespace Ps3NativeHub
             int padX = 24, padY = 16, gap = 18;
             int availW = Math.Max(HubCardItem.CardW, Width - padX * 2);
             int cols = Math.Max(1, (availW + gap) / (HubCardItem.CardW + gap));
+            _cols = cols;
             int totalW = cols * HubCardItem.CardW + (cols - 1) * gap;
             int startX = Math.Max(padX, (Width - totalW) / 2);
 
@@ -684,6 +729,18 @@ namespace Ps3NativeHub
 
         protected override void OnMouseClick(MouseEventArgs e)
         {
+            if (e.Button == MouseButtons.Right && _cards.Count > 0)
+            {
+                int rIdx, rBtn;
+                HitTest(e.Location, out rIdx, out rBtn);
+                if (rIdx >= 0 && _cards[rIdx].OnContextMenu != null)
+                {
+                    _selectedIdx = rIdx;
+                    Invalidate();
+                    _cards[rIdx].OnContextMenu(_cards[rIdx].Game, PointToScreen(e.Location));
+                }
+                return;
+            }
             if (e.Button != MouseButtons.Left) return;
             if (_cards.Count == 0)
             {
@@ -820,10 +877,10 @@ namespace Ps3NativeHub
 
                 g.DrawImageUnscaled(c.BaseBmp, c.Bounds.X, dy);
 
-                bool isCardHover = (i == _hoverIdx);
+                bool isCardHover = (i == _hoverIdx) || (i == _selectedIdx);
                 var borderRect = new RectangleF(c.Bounds.X + 0.5f, dy + 0.5f, c.Bounds.Width - 1f, c.Bounds.Height - 1f);
                 using (var bp = Ps3Theme.RoundRect(borderRect, 14f))
-                using (var pen = new Pen(isCardHover ? c.Game.AccentB : Ps3Theme.Border, isCardHover ? 1.5f : 1f))
+                using (var pen = new Pen(isCardHover ? c.Game.AccentB : Ps3Theme.Border, i == _selectedIdx ? 2f : (isCardHover ? 1.5f : 1f)))
                     g.DrawPath(pen, bp);
 
                 var fr = new Rectangle(c.Bounds.X + c.FavRect.X, dy + c.FavRect.Y, c.FavRect.Width, c.FavRect.Height);
@@ -833,7 +890,8 @@ namespace Ps3NativeHub
                     true, Color.FromArgb(80, 255, 255, 255), isCardHover && _hoverBtn == 0, 14f);
 
                 var pr = new Rectangle(c.Bounds.X + c.PlayRect.X, dy + c.PlayRect.Y, c.PlayRect.Width, c.PlayRect.Height);
-                DrawCardButton(g, pr, "\u25B6  " + Translate("Mainkan", "Play"), _fontPlay, Color.White,
+                string pLabel = c.Game.IsRemote ? ("\u2B07  " + Translate("Pasang", "Install")) : ("\u25B6  " + Translate("Mainkan", "Play"));
+                DrawCardButton(g, pr, pLabel, _fontPlay, Color.White,
                     c.Game.AccentA, c.Game.AccentB,
                     false, Color.Empty, isCardHover && _hoverBtn == 1, 15f);
 
@@ -1161,7 +1219,7 @@ namespace Ps3NativeHub
 
     internal sealed class HubForm : Form
     {
-        private const string AppVersion = "v1.1.7";
+        private const string AppVersion = "v1.2.0";
         private const string GhRepo = "RickyDzm/PS-3-NATIVE-PC";
 
         private readonly string _rootDir;
@@ -1177,13 +1235,36 @@ namespace Ps3NativeHub
         private Label _searchClear;
         private Panel _searchWrap;
         private bool _searchFocused;
-        private PillButton _btnAll, _btnFav, _btnInst, _btnUpd, _btnSort, _btnLang, _btnHubUpdate, _btnChangelog;
-        private Label _subLbl, _statGames, _statDiscs, _statTime, _statSaves, _statBackend;
+        [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")]
+        private static extern uint XInputGetState14(uint dwUserIndex, IntPtr pState);
+        [DllImport("xinput9_1_0.dll", EntryPoint = "XInputGetState")]
+        private static extern uint XInputGetState91(uint dwUserIndex, IntPtr pState);
+
+        private static bool IsGamepadConnected()
+        {
+            IntPtr buf = Marshal.AllocHGlobal(32);
+            try
+            {
+                try { return XInputGetState14(0, buf) == 0; }
+                catch { return XInputGetState91(0, buf) == 0; }
+            }
+            catch { return false; }
+            finally { Marshal.FreeHGlobal(buf); }
+        }
+
+        private PillButton _btnAll, _btnFav, _btnInst, _btnCat, _btnUpd, _btnSort, _btnLang, _btnHubUpdate, _btnChangelog;
+        private Label _subLbl, _statGames, _statDiscs, _statTime, _statSaves, _statBackend, _statGamepad;
+        private Panel _heroPanel;
+        private Label _heroTitle, _heroMeta;
+        private PillButton _heroPlayBtn;
+        private CatalogGame _heroGame;
+        private Timer _gamepadTimer;
         private string _filter = "all";
         private Image _logo;
         private readonly HashSet<string> _updateSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> _updateUrls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<UpdateItem> _pendingUpdates = new List<UpdateItem>();
+        private readonly List<CatalogGame> _remoteCatalog = new List<CatalogGame>();
         private string _latestHubTag;
         private string _latestHubUrl;
         private bool _updatePopupShown;
@@ -1201,7 +1282,52 @@ namespace Ps3NativeHub
             LoadLogo();
             BuildUi();
             RenderGames();
-            Shown += (s, e) => { CleanupOldExecutable(); ActiveControl = _btnAll; CheckAndShowWhatsNew(); CheckUpdatesAsync(); };
+            KeyPreview = true;
+            Shown += (s, e) =>
+            {
+                CleanupOldExecutable();
+                ActiveControl = _btnAll;
+                UpdateGamepadStatus();
+                _gamepadTimer = new Timer { Interval = 4000 };
+                _gamepadTimer.Tick += (ts, te) => UpdateGamepadStatus();
+                _gamepadTimer.Start();
+                CheckAndShowWhatsNew();
+                if (_state.autoCheckUpdates != false) CheckUpdatesAsync(false);
+            };
+        }
+
+        private void UpdateGamepadStatus()
+        {
+            if (_statGamepad == null || IsDisposed) return;
+            bool on = IsGamepadConnected();
+            _statGamepad.Text = on ? "Gamepad: OK" : "Gamepad: -";
+            _statGamepad.ForeColor = on ? Ps3Theme.Ok : Ps3Theme.Muted;
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (!_searchFocused)
+            {
+                if (e.KeyCode == Keys.Left || e.KeyCode == Keys.Right || e.KeyCode == Keys.Up || e.KeyCode == Keys.Down)
+                {
+                    _grid.MoveSelection(e.KeyCode);
+                    e.Handled = true;
+                    return;
+                }
+                if (e.KeyCode == Keys.Enter && _grid.ActivateSelection())
+                {
+                    e.Handled = true;
+                    return;
+                }
+            }
+            if (e.KeyCode == Keys.Escape)
+            {
+                if (!string.IsNullOrEmpty(_searchInput.Text)) _searchInput.Text = "";
+                _grid.ClearSelection();
+                e.Handled = true;
+                return;
+            }
+            base.OnKeyDown(e);
         }
 
         private void CleanupOldExecutable()
@@ -1415,7 +1541,7 @@ namespace Ps3NativeHub
             header.Controls.Add(btnSaves);
 
             var btnRef = MakeHeaderPill("Refresh", ClientSize.Width - 260, 72);
-            btnRef.Click += (s, e) => RenderGames();
+            btnRef.Click += (s, e) => { RenderGames(); ShowToast(T("Daftar game diperbarui", "Game library refreshed")); };
             header.Controls.Add(btnRef);
 
             var btnSet = MakeHeaderPill("Settings", ClientSize.Width - 180, 78);
@@ -1446,11 +1572,12 @@ namespace Ps3NativeHub
             Controls.Add(strip);
 
             _statGames = MakeStatLabel(24, Ps3Theme.Text);
-            _statDiscs = MakeStatLabel(150, Ps3Theme.Ok);
-            _statTime = MakeStatLabel(292, Ps3Theme.Gold);
-            _statSaves = MakeStatLabel(448, Ps3Theme.AccentBright);
-            _statBackend = MakeStatLabel(580, Ps3Theme.Muted);
-            strip.Controls.AddRange(new Control[] { _statGames, _statDiscs, _statTime, _statSaves, _statBackend });
+            _statDiscs = MakeStatLabel(138, Ps3Theme.Ok);
+            _statTime = MakeStatLabel(268, Ps3Theme.Gold);
+            _statSaves = MakeStatLabel(406, Ps3Theme.AccentBright);
+            _statBackend = MakeStatLabel(506, Ps3Theme.Muted);
+            _statGamepad = MakeStatLabel(640, Ps3Theme.Muted);
+            strip.Controls.AddRange(new Control[] { _statGames, _statDiscs, _statTime, _statSaves, _statBackend, _statGamepad });
 
             _btnChangelog = new PillButton
             {
@@ -1498,11 +1625,12 @@ namespace Ps3NativeHub
             var bar = new Panel { Dock = DockStyle.Top, Height = 52, BackColor = Ps3Theme.Bg };
             Controls.Add(bar);
 
-            _btnAll = MakeTab("Semua (0)", 22, 112, "all");
-            _btnFav = MakeTab("\u2605 Favorit (0)", 142, 118, "fav");
-            _btnInst = MakeTab("Terpasang (0)", 268, 122, "installed");
-            _btnUpd = MakeTab("Update (0)", 398, 104, "update");
-            bar.Controls.AddRange(new Control[] { _btnAll, _btnFav, _btnInst, _btnUpd });
+            _btnAll = MakeTab("Semua (0)", 22, 108, "all");
+            _btnFav = MakeTab("\u2605 Favorit (0)", 138, 114, "fav");
+            _btnInst = MakeTab("Terpasang (0)", 260, 118, "installed");
+            _btnCat = MakeTab("Katalog (0)", 386, 106, "catalog");
+            _btnUpd = MakeTab("Update (0)", 500, 100, "update");
+            bar.Controls.AddRange(new Control[] { _btnAll, _btnFav, _btnInst, _btnCat, _btnUpd });
 
             _btnSort = new PillButton
             {
@@ -1530,6 +1658,53 @@ namespace Ps3NativeHub
                 RenderGames();
             };
             bar.Controls.Add(_btnSort);
+
+            // Hero spotlight strip (shown automatically when a game has been played)
+            _heroPanel = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Ps3Theme.Bg, Visible = false };
+            _heroPanel.Paint += (s, e) =>
+            {
+                var g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                var rf = new RectangleF(22, 6, _heroPanel.Width - 44, 52);
+                using (var p = Ps3Theme.RoundRect(rf, 14f))
+                using (var bg = new LinearGradientBrush(rf, Color.FromArgb(18, 34, 62), Color.FromArgb(14, 22, 40), 0f))
+                using (var pen = new Pen(Color.FromArgb(72, 56, 178, 255), 1.1f))
+                {
+                    g.FillPath(bg, p);
+                    g.DrawPath(pen, p);
+                }
+            };
+            _heroTitle = new Label
+            {
+                AutoSize = true,
+                Location = new Point(40, 13),
+                Font = new Font("Segoe UI", 10.6f, FontStyle.Bold),
+                ForeColor = Ps3Theme.Text,
+                BackColor = Color.Transparent,
+                UseMnemonic = false
+            };
+            _heroMeta = new Label
+            {
+                AutoSize = true,
+                Location = new Point(41, 35),
+                Font = new Font("Segoe UI", 8.1f),
+                ForeColor = Ps3Theme.AccentBright,
+                BackColor = Color.Transparent,
+                UseMnemonic = false
+            };
+            _heroPlayBtn = new PillButton
+            {
+                Text = "\u25B6  " + T("Lanjutkan Bermain", "Continue Playing"),
+                FillA = Ps3Theme.AccentDeep,
+                FillB = Ps3Theme.Accent,
+                ShowBorder = false,
+                Size = new Size(168, 32),
+                Location = new Point(ClientSize.Width - 208, 16),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            _heroPlayBtn.Click += (s, e) => { if (_heroGame != null) LaunchGame(_heroGame, false); };
+            _heroPanel.Controls.AddRange(new Control[] { _heroTitle, _heroMeta, _heroPlayBtn });
+            Controls.Add(_heroPanel);
 
             // Card Grid
             _grid = new SmoothCardGrid
@@ -1564,6 +1739,7 @@ namespace Ps3NativeHub
             header.BringToFront();
             strip.BringToFront();
             bar.BringToFront();
+            _heroPanel.BringToFront();
             footer.BringToFront();
             _grid.BringToFront();
         }
@@ -1686,9 +1862,10 @@ namespace Ps3NativeHub
             _btnAll.Text = string.Format(T("Semua ({0})", "All ({0})"), all.Count);
             _btnFav.Text = string.Format(T("\u2605 Favorit ({0})", "\u2605 Favorites ({0})"), favCount);
             _btnInst.Text = string.Format(T("Terpasang ({0})", "Installed ({0})"), instCount);
+            _btnCat.Text = string.Format(T("Katalog ({0})", "Catalog ({0})"), _remoteCatalog.Count);
             _btnUpd.Text = string.Format("Update ({0})", _updateSlugs.Count + (_latestHubTag != null ? 1 : 0));
 
-            foreach (var b in new[] { _btnAll, _btnFav, _btnInst, _btnUpd })
+            foreach (var b in new[] { _btnAll, _btnFav, _btnInst, _btnCat, _btnUpd })
             {
                 bool active = (string)b.Tag == _filter;
                 b.FillA = active ? Ps3Theme.AccentDeep : Ps3Theme.Card;
@@ -1698,16 +1875,49 @@ namespace Ps3NativeHub
                 b.Invalidate();
             }
 
-            string q = (_searchInput.Text ?? "").Trim().ToLowerInvariant();
-            var filtered = new List<CatalogGame>();
+            // Hero Spotlight (most recently played game)
+            CatalogGame recent = null;
             foreach (var g in all)
             {
-                bool isFav = _state.stats.ContainsKey(g.Slug) && _state.stats[g.Slug].favorite;
-                if (_filter == "fav" && !isFav) continue;
-                if (_filter == "installed" && !g.IsInstalled) continue;
-                if (_filter == "update" && !_updateSlugs.Contains(g.Slug)) continue;
-                if (!string.IsNullOrEmpty(q) && !g.Title.ToLowerInvariant().Contains(q) && !g.Serial.ToLowerInvariant().Contains(q)) continue;
-                filtered.Add(g);
+                if (g.LastPlayedUtc > DateTime.MinValue && (recent == null || g.LastPlayedUtc > recent.LastPlayedUtc))
+                    recent = g;
+            }
+            _heroGame = recent;
+            if (recent != null && _filter != "catalog")
+            {
+                _heroTitle.Text = recent.Title;
+                _heroMeta.Text = string.Format(T("Terakhir dimainkan  \u00B7  {0}  \u00B7  Playtime: {1}",
+                                                 "Last played  \u00B7  {0}  \u00B7  Playtime: {1}"),
+                    recent.Serial, Ps3Theme.FormatPlaytime(recent.PlaySeconds));
+                _heroPlayBtn.Text = "\u25B6  " + T("Lanjutkan Bermain", "Continue Playing");
+                _heroPanel.Visible = true;
+            }
+            else
+            {
+                _heroPanel.Visible = false;
+            }
+
+            string q = (_searchInput.Text ?? "").Trim().ToLowerInvariant();
+            var filtered = new List<CatalogGame>();
+            if (_filter == "catalog")
+            {
+                foreach (var g in _remoteCatalog)
+                {
+                    if (!string.IsNullOrEmpty(q) && !g.Title.ToLowerInvariant().Contains(q) && !g.Serial.ToLowerInvariant().Contains(q)) continue;
+                    filtered.Add(g);
+                }
+            }
+            else
+            {
+                foreach (var g in all)
+                {
+                    bool isFav = _state.stats.ContainsKey(g.Slug) && _state.stats[g.Slug].favorite;
+                    if (_filter == "fav" && !isFav) continue;
+                    if (_filter == "installed" && !g.IsInstalled) continue;
+                    if (_filter == "update" && !_updateSlugs.Contains(g.Slug)) continue;
+                    if (!string.IsNullOrEmpty(q) && !g.Title.ToLowerInvariant().Contains(q) && !g.Serial.ToLowerInvariant().Contains(q)) continue;
+                    filtered.Add(g);
+                }
             }
 
             filtered.Sort((x, y) =>
@@ -1756,9 +1966,10 @@ namespace Ps3NativeHub
                 GamePlayStat st;
                 _state.stats.TryGetValue(g.Slug, out st);
                 var card = new HubCardItem(g, folder, st, AppVersion, _updateSlugs.Contains(g.Slug));
-                card.OnPlay = x => LaunchGame(x, false);
-                card.OnOpenLauncher = x => LaunchGame(x, true);
-                card.OnOpenFolder = x => { try { Process.Start("explorer.exe", Path.Combine(_gamesDir, x.FolderName)); } catch { } };
+                card.OnPlay = x => { if (x.IsRemote) InstallRemoteGame(x); else LaunchGame(x, false); };
+                card.OnOpenLauncher = x => { if (x.IsRemote) { if (!string.IsNullOrEmpty(x.ReleaseUrl)) try { Process.Start(x.ReleaseUrl); } catch { } } else LaunchGame(x, true); };
+                card.OnOpenFolder = x => { if (x.IsRemote) { if (!string.IsNullOrEmpty(x.ReleaseUrl)) try { Process.Start(x.ReleaseUrl); } catch { } } else try { Process.Start("explorer.exe", Path.Combine(_gamesDir, x.FolderName)); } catch { } };
+                card.OnContextMenu = (x, pt) => ShowCardContextMenu(x, pt);
                 card.OnToggleFav = x =>
                 {
                     if (!_state.stats.ContainsKey(x.Slug)) _state.stats[x.Slug] = new GamePlayStat();
@@ -1866,6 +2077,191 @@ namespace Ps3NativeHub
                         foundSfo.Count, elfCount, selfCount, foundArchives.Count, matched, total, details),
                     "Scan PS3", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
+        }
+
+        private void ShowToast(string message)
+        {
+            var toast = new Form
+            {
+                FormBorderStyle = FormBorderStyle.None,
+                ShowInTaskbar = false,
+                TopMost = true,
+                StartPosition = FormStartPosition.Manual,
+                BackColor = Color.FromArgb(18, 28, 48),
+                Size = new Size(Math.Min(420, Math.Max(220, TextRenderer.MeasureText(message, new Font("Segoe UI", 8.8f, FontStyle.Bold)).Width + 46)), 38),
+                Opacity = 0.96
+            };
+            using (var rp = Ps3Theme.RoundRect(new RectangleF(0, 0, toast.Width, toast.Height), 12f))
+                toast.Region = new Region(rp);
+            toast.Location = new Point(Left + Width - toast.Width - 28, Top + Height - toast.Height - 52);
+            toast.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var p = Ps3Theme.RoundRect(new RectangleF(0.5f, 0.5f, toast.Width - 2f, toast.Height - 2f), 12f))
+                using (var pen = new Pen(Ps3Theme.AccentBright, 1.2f))
+                    e.Graphics.DrawPath(pen, p);
+                using (var d = new SolidBrush(Ps3Theme.Ok))
+                    e.Graphics.FillEllipse(d, 14, 15, 8, 8);
+                using (var f = new Font("Segoe UI", 8.8f, FontStyle.Bold))
+                    TextRenderer.DrawText(e.Graphics, message, f, new Rectangle(30, 0, toast.Width - 40, toast.Height), Ps3Theme.Text,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            };
+            var timer = new Timer { Interval = 2400 };
+            timer.Tick += (s, e) => { timer.Stop(); timer.Dispose(); try { toast.Close(); toast.Dispose(); } catch { } };
+            toast.Show(this);
+            timer.Start();
+        }
+
+        private void CreateDesktopShortcut(CatalogGame g)
+        {
+            string folder = Path.Combine(_gamesDir, g.FolderName);
+            string target = "";
+            string gp = Path.Combine(folder, "game.json");
+            if (File.Exists(gp))
+            {
+                try
+                {
+                    var m = _json.Deserialize<HubGameManifest>(File.ReadAllText(gp, Encoding.UTF8));
+                    if (m != null)
+                    {
+                        string cand = Path.Combine(folder, m.launcher ?? m.runner ?? "");
+                        if (File.Exists(cand)) target = cand;
+                    }
+                }
+                catch { }
+            }
+            if (string.IsNullOrEmpty(target))
+            {
+                var exes = Directory.GetFiles(folder, "*Launcher*.exe");
+                if (exes.Length > 0) target = exes[0];
+            }
+            if (string.IsNullOrEmpty(target)) { ShowInfoPopup("Shortcut", T("Executable launcher tidak ditemukan.", "Launcher executable not found.")); return; }
+            try
+            {
+                string desk = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                string lnk = Path.Combine(desk, Regex.Replace(g.Title, @"[\\/:*?""<>|]", "") + ".lnk");
+                Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+                dynamic shell = Activator.CreateInstance(shellType);
+                dynamic sc = shell.CreateShortcut(lnk);
+                sc.TargetPath = target;
+                sc.WorkingDirectory = folder;
+                string ico = Path.Combine(folder, "game", "icon.ico");
+                if (File.Exists(ico)) sc.IconLocation = ico;
+                sc.Save();
+                ShowToast(T("Shortcut dibuat di Desktop!", "Desktop shortcut created!"));
+            }
+            catch (Exception ex) { ShowInfoPopup("Error", ex.Message); }
+        }
+
+        private void ShowCardContextMenu(CatalogGame g, Point screenPt)
+        {
+            var menu = new ContextMenuStrip
+            {
+                BackColor = Ps3Theme.Header,
+                ForeColor = Ps3Theme.Text,
+                ShowImageMargin = false
+            };
+            if (g.IsRemote)
+            {
+                menu.Items.Add(T("Pasang Game", "Install Game"), null, (s, e) => InstallRemoteGame(g));
+                menu.Items.Add(T("Buka di GitHub", "Open on GitHub"), null, (s, e) => { if (!string.IsNullOrEmpty(g.ReleaseUrl)) try { Process.Start(g.ReleaseUrl); } catch { } });
+                menu.Show(screenPt);
+                return;
+            }
+            menu.Items.Add(T("Mainkan", "Play"), null, (s, e) => LaunchGame(g, false));
+            menu.Items.Add(T("Buka Launcher", "Open Launcher"), null, (s, e) => LaunchGame(g, true));
+            menu.Items.Add(T("Buat Shortcut Desktop", "Create Desktop Shortcut"), null, (s, e) => CreateDesktopShortcut(g));
+            menu.Items.Add(T("Buka Folder Save", "Open Save Folder"), null, (s, e) =>
+            {
+                string sv = Path.Combine(_gamesDir, g.FolderName, "saves");
+                Directory.CreateDirectory(sv);
+                try { Process.Start("explorer.exe", sv); } catch { }
+            });
+            menu.Items.Add(T("Verifikasi File", "Verify Files"), null, (s, e) =>
+            {
+                string dir = Path.Combine(_gamesDir, g.FolderName);
+                bool hasJson = File.Exists(Path.Combine(dir, "game.json"));
+                bool hasBanner = File.Exists(Path.Combine(dir, "game", "banner.jpg")) || File.Exists(Path.Combine(dir, "game", "banner.png"));
+                bool hasIco = File.Exists(Path.Combine(dir, "game", "icon.ico"));
+                ShowInfoPopup(T("Verifikasi File", "File Verification"),
+                    string.Format("{0}\ngame.json: {1}\nRunner/Launcher: {2}\nDisc/Folder: {3}\nBanner: {4}  |  Icon: {5}",
+                        g.Title, hasJson ? "OK" : "-", g.IsInstalled ? "OK" : "-", g.HasDisc ? "OK" : "-", hasBanner ? "OK" : "-", hasIco ? "OK" : "-"));
+            });
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(T("Hapus Game (Simpan Save)", "Uninstall (Keep Saves)"), null, (s, e) =>
+            {
+                string dir = Path.Combine(_gamesDir, g.FolderName);
+                try
+                {
+                    foreach (var fp in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
+                    {
+                        string rel = fp.Substring(dir.Length).TrimStart('\\', '/');
+                        if (rel.StartsWith("saves\\", StringComparison.OrdinalIgnoreCase) || rel.StartsWith("saves/", StringComparison.OrdinalIgnoreCase)) continue;
+                        File.Delete(fp);
+                    }
+                    RenderGames();
+                    ShowToast(T("Game dihapus (save tetap aman)", "Game removed (saves kept)"));
+                }
+                catch (Exception ex) { ShowInfoPopup("Error", ex.Message); }
+            });
+            menu.Show(screenPt);
+        }
+
+        private void InstallRemoteGame(CatalogGame g)
+        {
+            if (string.IsNullOrEmpty(g.AssetUrl))
+            {
+                if (!string.IsNullOrEmpty(g.ReleaseUrl)) try { Process.Start(g.ReleaseUrl); } catch { }
+                return;
+            }
+            var dlg = CreateDarkModal(440, 170, Ps3Theme.AccentBright);
+            dlg.Controls.Add(new Label
+            {
+                Text = T("Memasang ", "Installing ") + g.Title,
+                Location = new Point(24, 22),
+                Size = new Size(370, 26),
+                Font = new Font("Segoe UI", 12f, FontStyle.Bold),
+                ForeColor = Ps3Theme.Text,
+                UseMnemonic = false
+            });
+            var statusLbl = new Label
+            {
+                Text = T("Mengunduh paket dari GitHub Releases...", "Downloading package from GitHub Releases..."),
+                Location = new Point(24, 54),
+                Size = new Size(392, 20),
+                Font = new Font("Segoe UI", 8.6f),
+                ForeColor = Ps3Theme.Muted,
+                UseMnemonic = false
+            };
+            var bar = new DarkProgressBar { Location = new Point(24, 88), Size = new Size(392, 10), Value = 18 };
+            dlg.Controls.AddRange(new Control[] { statusLbl, bar });
+            Task.Factory.StartNew(() =>
+            {
+                string err = null;
+                string tmp = Path.Combine(Path.GetTempPath(), "ps3-install-" + Guid.NewGuid().ToString("N") + ".zip");
+                try
+                {
+                    using (var wc = new WebClient())
+                    {
+                        wc.Headers.Add("User-Agent", "PS3-Native-PC-Hub/" + AppVersion);
+                        wc.DownloadFile(g.AssetUrl, tmp);
+                    }
+                    string dst = Path.Combine(_gamesDir, g.FolderName);
+                    Directory.CreateDirectory(dst);
+                    ZipFile.ExtractToDirectory(tmp, dst);
+                    var hv = new HubVersionInfo { tag = g.RemoteTag, name = g.AssetName, size = g.AssetSize, updatedAt = DateTime.UtcNow.ToString("o") };
+                    File.WriteAllText(Path.Combine(dst, ".hub_version.json"), _json.Serialize(hv), new UTF8Encoding(false));
+                }
+                catch (Exception ex) { err = ex.Message; }
+                finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
+                dlg.BeginInvoke((Action)(() =>
+                {
+                    dlg.Close();
+                    if (err != null) ShowInfoPopup("Error", err);
+                    else { _filter = "all"; _remoteCatalog.Remove(g); RenderGames(); ShowToast(g.Title + T(" terpasang!", " installed!")); }
+                }));
+            });
+            dlg.ShowDialog(this);
         }
 
         private void OpenSavesDialog()
@@ -1987,9 +2383,15 @@ namespace Ps3NativeHub
         private void OpenSettingsDialog()
         {
             string rtLib = Path.Combine(_rootDir, "ps3recomp", "build", "ps3recomp_runtime.lib");
-            string selectedBackend = _state.defaultBackend == "Vulkan" ? "Vulkan" : "D3D12";
+            string sys32 = Environment.GetFolderPath(Environment.SpecialFolder.System);
+            bool hasD3d12 = File.Exists(Path.Combine(sys32, "d3d12.dll"));
+            bool hasVulkan = File.Exists(Path.Combine(sys32, "vulkan-1.dll"));
+            bool hasVcRt = File.Exists(Path.Combine(sys32, "vcruntime140_1.dll")) || File.Exists(Path.Combine(sys32, "vcruntime140.dll"));
 
-            var dlg = CreateDarkModal(480, 294, Ps3Theme.AccentBright);
+            string selectedBackend = _state.defaultBackend == "Vulkan" ? "Vulkan" : "D3D12";
+            bool autoCheck = _state.autoCheckUpdates != false;
+
+            var dlg = CreateDarkModal(480, 382, Ps3Theme.AccentBright);
 
             var badge = new Label { Location = new Point(24, 22), Size = new Size(40, 40), BackColor = Color.Transparent };
             badge.Paint += (s, e) =>
@@ -2015,7 +2417,7 @@ namespace Ps3NativeHub
             });
             dlg.Controls.Add(new Label
             {
-                Text = T("Konfigurasi default untuk PS3 Native PC Hub.", "Default configuration for PS3 Native PC Hub."),
+                Text = T("Konfigurasi default & status prasyarat PC.", "Default configuration & PC prerequisite status."),
                 Location = new Point(77, 46),
                 Size = new Size(360, 20),
                 Font = new Font("Segoe UI", 8.6f),
@@ -2055,7 +2457,39 @@ namespace Ps3NativeHub
             dlg.Controls.Add(btnD3d);
             dlg.Controls.Add(btnVk);
 
-            var statusCard = new Panel { Location = new Point(24, 154), Size = new Size(432, 62), BackColor = Color.Transparent };
+            // Auto-Check Update toggle
+            dlg.Controls.Add(new Label
+            {
+                Text = T("CEK UPDATE OTOMATIS SAAT STARTUP", "AUTO-CHECK UPDATES ON STARTUP"),
+                Location = new Point(26, 154),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 7.4f, FontStyle.Bold),
+                ForeColor = Ps3Theme.Muted,
+                UseMnemonic = false
+            });
+            var btnAutoOn = new PillButton { Text = T("Aktif", "On"), Location = new Point(24, 174), Size = new Size(104, 30) };
+            var btnAutoOff = new PillButton { Text = T("Mati", "Off"), Location = new Point(136, 174), Size = new Size(104, 30) };
+            Action syncAutoUi = () =>
+            {
+                btnAutoOn.FillA = autoCheck ? Color.FromArgb(18, 138, 98) : Ps3Theme.Surface;
+                btnAutoOn.FillB = autoCheck ? Ps3Theme.Ok : Ps3Theme.Surface;
+                btnAutoOn.ForeColor = autoCheck ? Color.FromArgb(6, 22, 16) : Ps3Theme.Muted;
+                btnAutoOn.ShowBorder = !autoCheck;
+                btnAutoOff.FillA = !autoCheck ? Color.FromArgb(90, 48, 56) : Ps3Theme.Surface;
+                btnAutoOff.FillB = !autoCheck ? Color.FromArgb(156, 62, 74) : Ps3Theme.Surface;
+                btnAutoOff.ForeColor = !autoCheck ? Color.White : Ps3Theme.Muted;
+                btnAutoOff.ShowBorder = autoCheck;
+                btnAutoOn.Invalidate();
+                btnAutoOff.Invalidate();
+            };
+            btnAutoOn.Click += (s, e) => { autoCheck = true; syncAutoUi(); };
+            btnAutoOff.Click += (s, e) => { autoCheck = false; syncAutoUi(); };
+            syncAutoUi();
+            dlg.Controls.Add(btnAutoOn);
+            dlg.Controls.Add(btnAutoOff);
+
+            // PC Prerequisites status card
+            var statusCard = new Panel { Location = new Point(24, 218), Size = new Size(432, 86), BackColor = Color.Transparent };
             statusCard.Paint += (s, e) =>
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
@@ -2072,21 +2506,34 @@ namespace Ps3NativeHub
             {
                 Text = string.Format("Engine ps3recomp_runtime.lib:  {0}", rtOk ? "OK \u2713" : T("Belum ditemukan", "Not found")),
                 Location = new Point(16, 12),
-                Size = new Size(400, 20),
+                Size = new Size(400, 18),
                 ForeColor = rtOk ? Ps3Theme.Ok : Ps3Theme.Warn,
                 BackColor = Ps3Theme.Surface,
-                Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 8.6f, FontStyle.Bold),
+                UseMnemonic = false
+            });
+            statusCard.Controls.Add(new Label
+            {
+                Text = string.Format("D3D12: {0}    Vulkan: {1}    VC++ x64: {2}",
+                    hasD3d12 ? "OK \u2713" : "-",
+                    hasVulkan ? "OK \u2713" : "-",
+                    hasVcRt ? "OK \u2713" : "-"),
+                Location = new Point(16, 35),
+                Size = new Size(400, 18),
+                ForeColor = (hasD3d12 && hasVcRt) ? Ps3Theme.AccentBright : Ps3Theme.Warn,
+                BackColor = Ps3Theme.Surface,
+                Font = new Font("Segoe UI", 8.2f, FontStyle.Bold),
                 UseMnemonic = false
             });
             statusCard.Controls.Add(new Label
             {
                 Text = string.Format(T("Folder PS3 terakhir: {0}", "Last PS3 folder: {0}"),
                     string.IsNullOrEmpty(_state.lastDiscDir) ? "-" : _state.lastDiscDir),
-                Location = new Point(16, 34),
+                Location = new Point(16, 57),
                 Size = new Size(400, 18),
                 ForeColor = Ps3Theme.Muted,
                 BackColor = Ps3Theme.Surface,
-                Font = new Font("Segoe UI", 8.1f),
+                Font = new Font("Segoe UI", 8.0f),
                 UseMnemonic = false
             });
             dlg.Controls.Add(statusCard);
@@ -2094,7 +2541,7 @@ namespace Ps3NativeHub
             var btnCancel = new PillButton
             {
                 Text = T("Batal", "Cancel"),
-                Location = new Point(24, 236),
+                Location = new Point(24, 324),
                 Size = new Size(124, 36)
             };
             btnCancel.Click += (s, e) => dlg.Close();
@@ -2104,15 +2551,17 @@ namespace Ps3NativeHub
                 FillA = Ps3Theme.AccentDeep,
                 FillB = Ps3Theme.Accent,
                 ShowBorder = false,
-                Location = new Point(316, 236),
+                Location = new Point(316, 324),
                 Size = new Size(140, 36)
             };
             btnSave.Click += (s, e) =>
             {
                 _state.defaultBackend = selectedBackend;
+                _state.autoCheckUpdates = autoCheck;
                 SaveState();
                 RenderGames();
                 dlg.Close();
+                ShowToast(T("Pengaturan disimpan!", "Settings saved!"));
             };
 
             dlg.Controls.AddRange(new Control[] { btnCancel, btnSave });
@@ -2188,6 +2637,8 @@ namespace Ps3NativeHub
                         var foundSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                         var foundUrls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                         var updates = new List<UpdateItem>();
+                        var remoteGames = new List<CatalogGame>();
+                        var seenRemote = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                         string hubTag = null, hubUrl = null;
                         foreach (var rel in releases)
                         {
@@ -2235,30 +2686,56 @@ namespace Ps3NativeHub
                             }
                             else
                             {
+                                bool matchedLocal = false;
                                 foreach (var kv in localTags)
                                 {
-                                    if (tag.StartsWith(kv.Key + "-v", StringComparison.OrdinalIgnoreCase) &&
-                                        IsNewerVersion(tag, kv.Value) &&
-                                        !foundSlugs.Contains(kv.Key))
+                                    if (tag.StartsWith(kv.Key + "-v", StringComparison.OrdinalIgnoreCase))
                                     {
-                                        foundSlugs.Add(kv.Key);
-                                        foundUrls[kv.Key] = url;
-                                        updates.Add(new UpdateItem
+                                        matchedLocal = true;
+                                        if (IsNewerVersion(tag, kv.Value) && !foundSlugs.Contains(kv.Key))
                                         {
-                                            Kind = "game",
-                                            Slug = kv.Key,
-                                            FolderName = localFolders[kv.Key],
-                                            Title = localTitles[kv.Key],
-                                            CurrentTag = kv.Value,
-                                            LatestTag = tag,
-                                            ReleaseUrl = url,
-                                            AssetUrl = assetUrl,
-                                            AssetName = assetName,
-                                            AssetSize = assetSize,
-                                            UpdatedAt = assetUpdated,
-                                            Notes = body
-                                        });
+                                            foundSlugs.Add(kv.Key);
+                                            foundUrls[kv.Key] = url;
+                                            updates.Add(new UpdateItem
+                                            {
+                                                Kind = "game",
+                                                Slug = kv.Key,
+                                                FolderName = localFolders[kv.Key],
+                                                Title = localTitles[kv.Key],
+                                                CurrentTag = kv.Value,
+                                                LatestTag = tag,
+                                                ReleaseUrl = url,
+                                                AssetUrl = assetUrl,
+                                                AssetName = assetName,
+                                                AssetSize = assetSize,
+                                                UpdatedAt = assetUpdated,
+                                                Notes = body
+                                            });
+                                        }
                                     }
+                                }
+                                // Remote catalog item (not installed locally yet)
+                                var rm = Regex.Match(tag, @"^(.+)-v(\d+\.\d+.*)$", RegexOptions.IgnoreCase);
+                                if (!matchedLocal && rm.Success && !seenRemote.Contains(rm.Groups[1].Value))
+                                {
+                                    string rSlug = rm.Groups[1].Value;
+                                    string rVer = "v" + rm.Groups[2].Value;
+                                    seenRemote.Add(rSlug);
+                                    string rTitle = rel.ContainsKey("name") && rel["name"] != null ? rel["name"].ToString() : rSlug;
+                                    rTitle = Regex.Replace(rTitle, @"\s*-\s*Native PC Port.*$", "", RegexOptions.IgnoreCase).Trim();
+                                    Color ca, cb; string cInit;
+                                    Ps3Theme.LookupColors(rTitle, "PS3", out ca, out cb, out cInit);
+                                    remoteGames.Add(new CatalogGame(rSlug, rTitle, rTitle, "PS3", ca, cb, cInit)
+                                    {
+                                        IsRemote = true,
+                                        RemoteTag = tag,
+                                        Version = rVer,
+                                        AssetUrl = assetUrl,
+                                        AssetName = assetName,
+                                        AssetSize = assetSize,
+                                        ReleaseUrl = url,
+                                        Notes = body
+                                    });
                                 }
                             }
                         }
@@ -2270,9 +2747,11 @@ namespace Ps3NativeHub
                                 _updateSlugs.Clear();
                                 _updateUrls.Clear();
                                 _pendingUpdates.Clear();
+                                _remoteCatalog.Clear();
                                 foreach (var s in foundSlugs) _updateSlugs.Add(s);
                                 foreach (var kv in foundUrls) _updateUrls[kv.Key] = kv.Value;
                                 _pendingUpdates.AddRange(updates);
+                                _remoteCatalog.AddRange(remoteGames);
                                 _latestHubTag = hubTag;
                                 _latestHubUrl = hubUrl;
                                 _btnHubUpdate.Visible = true;
@@ -2732,7 +3211,18 @@ namespace Ps3NativeHub
         {
             string history = string.Join("\n", new[]
             {
-                "[HUB] v1.1.7 (Terbaru)",
+                "[HUB] v1.2.0 (Terbaru)",
+                "- Tab Katalog + tombol Install game langsung dari GitHub Releases",
+                "- Hero Spotlight 'Lanjutkan Bermain' di atas daftar game",
+                "- Menu klik kanan kartu game (Mainkan, Launcher, Shortcut Desktop, Save Folder, Verifikasi File, Uninstall simpan save)",
+                "- Indikator Gamepad / XInput live di stats strip",
+                "- Navigasi keyboard Big Picture (Panah, Enter, Esc)",
+                "- Notifikasi Toast dark-glass ringkas di pojok kanan bawah",
+                "- Toggle Auto-Check Update & cek prasyarat PC (D3D12, Vulkan, VC++ x64) di Settings",
+                "- Sinkronisasi PARAM.SFO & deteksi EBOOT.BIN (ELF/SELF) di GameLauncher.cs",
+                "",
+                "────────────────────",
+                "[HUB] v1.1.7",
                 "- Tambah tombol Riwayat / Changelog untuk melihat seluruh daftar pembaruan dari semua versi",
                 "- Tambah file dokumentasi CHANGELOG.md di repository GitHub",
                 "",

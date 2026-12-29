@@ -441,9 +441,85 @@ namespace Ps3NativeLauncher
             catch { }
             return cuePath;
         }
+        public static string CheckEbootState(string ebootPath)
+        {
+            try
+            {
+                if (!File.Exists(ebootPath)) return "missing";
+                byte[] hdr = new byte[4];
+                using (var fs = new FileStream(ebootPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                    if (fs.Read(hdr, 0, 4) < 4) return "unknown";
+                if (hdr[0] == 0x7F && hdr[1] == (byte)'E' && hdr[2] == (byte)'L' && hdr[3] == (byte)'F') return "ELF";
+                if (hdr[0] == (byte)'S' && hdr[1] == (byte)'C' && hdr[2] == (byte)'E' && hdr[3] == 0x00) return "SELF";
+                return "other";
+            }
+            catch { return "unknown"; }
+        }
+        private static string TryReadParamSfoTitleId(string sfoPath)
+        {
+            try
+            {
+                if (!File.Exists(sfoPath)) return null;
+                byte[] data = File.ReadAllBytes(sfoPath);
+                if (data.Length < 20 || data[0] != 0x00 || data[1] != 0x50 || data[2] != 0x53 || data[3] != 0x46) return null;
+                uint keyTable = BitConverter.ToUInt32(data, 8);
+                uint dataTable = BitConverter.ToUInt32(data, 12);
+                uint count = BitConverter.ToUInt32(data, 16);
+                if (count > 512) return null;
+                for (uint i = 0; i < count; i++)
+                {
+                    int off = 20 + (int)(i * 16);
+                    if (off + 16 > data.Length) break;
+                    ushort keyOff = BitConverter.ToUInt16(data, off);
+                    ushort fmt = BitConverter.ToUInt16(data, off + 2);
+                    uint len = BitConverter.ToUInt32(data, off + 4);
+                    uint valOff = BitConverter.ToUInt32(data, off + 12);
+                    int ks = (int)keyTable + keyOff;
+                    if (ks < 0 || ks >= data.Length) continue;
+                    int ke = ks;
+                    while (ke < data.Length && data[ke] != 0) ke++;
+                    string key = Encoding.UTF8.GetString(data, ks, ke - ks);
+                    if (key == "TITLE_ID" && (fmt == 0x0204 || fmt == 0x0004))
+                    {
+                        int vs = (int)dataTable + (int)valOff;
+                        if (vs < 0 || vs >= data.Length) continue;
+                        int vl = (int)Math.Min(len, (uint)(data.Length - vs));
+                        return Encoding.UTF8.GetString(data, vs, vl).TrimEnd('\0').Trim();
+                    }
+                }
+            }
+            catch { }
+            return null;
+        }
         public static string TryReadSerial(string discPath)
         {
-            if (string.IsNullOrEmpty(discPath) || !File.Exists(discPath)) return null;
+            if (string.IsNullOrEmpty(discPath)) return null;
+            // 1. PS3 folder / PARAM.SFO
+            try
+            {
+                if (Directory.Exists(discPath))
+                {
+                    string[] cands = {
+                        Path.Combine(discPath, "PARAM.SFO"),
+                        Path.Combine(discPath, "PS3_GAME", "PARAM.SFO")
+                    };
+                    foreach (var c in cands)
+                    {
+                        string tid = TryReadParamSfoTitleId(c);
+                        if (!string.IsNullOrEmpty(tid)) return tid;
+                    }
+                }
+                else if (File.Exists(discPath) && Path.GetFileName(discPath).Equals("PARAM.SFO", StringComparison.OrdinalIgnoreCase))
+                {
+                    string tid = TryReadParamSfoTitleId(discPath);
+                    if (!string.IsNullOrEmpty(tid)) return tid;
+                }
+                // 2. Title ID in file/folder name (BLUS/BLES/BLJM/BCUS/BCES/NPUB/NPEB/etc.)
+                var fnMatch = Regex.Match(Path.GetFileName(discPath), @"\b([BN][CL][EUJA][SCBSM]\d{5})\b", RegexOptions.IgnoreCase);
+                if (fnMatch.Success) return fnMatch.Groups[1].Value.ToUpperInvariant();
+            }
+            catch { }
+            if (!File.Exists(discPath)) return null;
             string dataPath = discPath.EndsWith(".cue", StringComparison.OrdinalIgnoreCase) ? ResolveCueBin(discPath) : discPath;
             if (!File.Exists(dataPath)) return null;
             try
@@ -505,7 +581,7 @@ namespace Ps3NativeLauncher
 
     internal sealed class LauncherForm : Form
     {
-        private const string AppVersion = "v1.1.7";
+        private const string AppVersion = "v1.2.0";
         private readonly string _rootDir, _gameDir, _settingsPath;
         private readonly JavaScriptSerializer _json = new JavaScriptSerializer();
         private GameManifest _manifest;
