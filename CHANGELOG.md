@@ -2,6 +2,11 @@
 
 Riwayat lengkap seluruh pembaruan **PS3 Native PC Hub** dari rilis awal hingga versi terbaru.
 
+## v1.3.4
+- Perbaiki tampilan **Launcher UI/UX** yang tumpang tindih: pindahkan & ubah badge **`BHS: ID`** menjadi tombol interaktif (**`BHS: ID` / `LANG: EN`**) di samping badge kreator, perpendek subtitle hero agar bersih tanpa tabrakan
+- Ratakan grid 2 kolom di kartu **Tampilan & Kualitas Grafis** dan **Performa, FPS & Preset Cepat** agar simetris penuh
+- Perbaiki deteksi status folder **`PS3_GAME`** (`Directory.Exists`) sehingga langsung tampil hijau **"Game siap: PS3_GAME (BLUS31017 · EBOOT.elf ✓)"**
+
 ## v1.3.3
 - Hapus seluruh sisa kode, tema game lama (`tomba`, `crash`, `harvest moon`, dll.), parser ISO9660/CUE/`SYSTEM.CNF` (`SLUS`/`SLES`/`SLPS`/`SCUS`/`SCES`), komentar `PS2 Native Launcher`, dan nama properti (`memcardDir` -> `savesDir`, `pgxp` -> `spuInterp`, `fastCd` -> `diagLog`) dari `GameLauncher.cs`, `GameHub.cs`, `publish_update.ps1`, dan `docs\WORKFLOW.md`
 - Jadikan seluruh ekosistem Hub & Launcher **100% khusus PS3 Native PC** (tema `Ben 10` Omnitrix green + electric blue, `DualShock 3`, `PARAM.SFO`, `EBOOT.elf`, `LV2 HLE (ps3recomp)`)

@@ -1303,7 +1303,7 @@ namespace Ps3NativeHub
 
     internal sealed class HubForm : Form
     {
-        private const string AppVersion = "v1.3.3";
+        private const string AppVersion = "v1.3.4";
         private const string GhRepo = "RickyDzm/PS-3-NATIVE-PC";
 
         private readonly string _rootDir;
@@ -3566,7 +3566,12 @@ namespace Ps3NativeHub
         {
             string history = string.Join("\n", new[]
             {
-                "[HUB] v1.3.3 (Terbaru)",
+                "[HUB] v1.3.4 (Terbaru)",
+                "- Perbaiki UI/UX Launcher: tombol BHS: ID / LANG: EN kini aktif & tidak menimpa teks hero",
+                "- Ratakan grid 2 kolom grafis/FPS simetris & perbaiki deteksi hijau folder PS3_GAME",
+                "",
+                "────────────────────",
+                "[HUB] v1.3.3",
                 "- Hapus seluruh sisa kode, tema, parser ISO9660/CUE/SYSTEM.CNF, & nama properti warisan PS1/PS2 dari Launcher, Hub, dan script publish",
                 "- Jadikan Launcher & Hub 100% khusus PS3 Native PC (PARAM.SFO, BLUS/BLES/BLJM/BCUS/NPUB, DualShock 3, savesDir, spuInterp, diagLog)",
                 "",

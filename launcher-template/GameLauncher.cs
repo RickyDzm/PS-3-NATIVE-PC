@@ -466,7 +466,7 @@ namespace Ps3NativeLauncher
 
     internal sealed class LauncherForm : Form
     {
-        private const string AppVersion = "v1.3.3";
+        private const string AppVersion = "v1.3.4";
         private readonly string _rootDir, _gameDir, _settingsPath;
         private readonly JavaScriptSerializer _json = new JavaScriptSerializer();
         private GameManifest _manifest;
@@ -477,7 +477,10 @@ namespace Ps3NativeLauncher
         private Image _banner, _iconImg, _logo;
 
         private Panel _pageMain, _pageCtrl, _pageCheat;
-        private LPillBtn _tabMain, _tabCtrl, _tabCheat;
+        private LPillBtn _tabMain, _tabCtrl, _tabCheat, _btnLang;
+        private string _currentTab = "main";
+        private bool IsEn { get { return string.Equals(_settings != null ? _settings.language : "id", "en", StringComparison.OrdinalIgnoreCase); } }
+        private string Tr(string idText, string enText) { return IsEn ? enText : idText; }
         private TextBox _discBox;
         private Label _discStatusLbl;
         private LDropdown _gpuBox, _scaleBox, _sharpBox, _biosBox, _ctrlBox, _fpsBox;
@@ -701,9 +704,9 @@ namespace Ps3NativeLauncher
                 using (var ft = new Font(_vt.TitleFont, 19f, FontStyle.Bold))
                 using (var bt = new SolidBrush(Color.White))
                 using (var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
-                    g.DrawString(_manifest.title, ft, bt, new RectangleF(108, 17, 520, 36), sf);
+                    g.DrawString(_manifest.title, ft, bt, new RectangleF(108, 17, hero.Width - 440, 36), sf);
 
-                var sPill = new RectangleF(108, 58, 96, 22);
+                var sPill = new RectangleF(108, 58, 92, 22);
                 using (var sp = LTheme.Pill(sPill))
                 using (var sbr = new LinearGradientBrush(sPill, _accentA, _accentB, 0f))
                     g.FillPath(sbr, sp);
@@ -712,9 +715,9 @@ namespace Ps3NativeLauncher
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                     g.DrawString(_manifest.serial ?? "PS3", fs, bs, sPill, sf);
 
-                using (var fm = new Font("Segoe UI", 9.0f))
+                using (var fm = new Font("Segoe UI", 8.8f))
                 using (var bm = new SolidBrush(Color.FromArgb(220, 232, 246)))
-                    g.DrawString("Port PC PS3 Native  \u00B7  LV2 HLE (ps3recomp)  \u00B7  Gunakan disc sendiri", fm, bm, 214, 60);
+                    g.DrawString("Native x64  \u00B7  LV2 HLE (ps3recomp)", fm, bm, 212, 60);
 
                 // Creator pill badge top-right
                 var cPill = new RectangleF(hero.Width - 208, 18, 184, 48);
@@ -732,30 +735,44 @@ namespace Ps3NativeLauncher
                 using (var fc2 = new Font("Segoe UI", 7.0f, FontStyle.Bold))
                 using (var bc2 = new SolidBrush(LTheme.Gold))
                     g.DrawString("THE CHILL BUILDER", fc2, bc2, hero.Width - 156, 42);
-
-                // BHS badge
-                var bhs = new RectangleF(hero.Width - 296, 56, 78, 24);
-                using (var bp = LTheme.Pill(bhs))
-                using (var bbr = new SolidBrush(Color.FromArgb(180, 14, 18, 30)))
-                using (var bpen = new Pen(LTheme.Gold, 1.1f))
-                {
-                    g.FillPath(bbr, bp);
-                    g.DrawPath(bpen, bp);
-                }
-                using (var fb = new Font("Segoe UI", 7.8f, FontStyle.Bold))
-                using (var bb = new SolidBrush(LTheme.Gold))
-                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                    g.DrawString("BHS: ID", fb, bb, bhs, sf);
             };
             Controls.Add(hero);
 
+            // Real clickable language toggle pill (aligned cleanly with creator badge, zero overlap)
+            _btnLang = new LPillBtn
+            {
+                Text = IsEn ? "LANG: EN" : "BHS: ID",
+                Location = new Point(hero.Width - 304, 27),
+                Size = new Size(84, 30),
+                FillA = Color.FromArgb(18, 24, 40),
+                FillB = Color.FromArgb(18, 24, 40),
+                BorderColor = LTheme.Gold,
+                ForeColor = LTheme.Gold,
+                IsPill = true,
+                Font = new Font("Segoe UI", 7.8f, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            _btnLang.Click += (s, e) =>
+            {
+                SaveSettings();
+                _settings.language = IsEn ? "id" : "en";
+                try { File.WriteAllText(_settingsPath, _json.Serialize(_settings), new UTF8Encoding(false)); } catch { }
+                SuspendLayout();
+                Controls.Clear();
+                BuildUi();
+                SwitchTab(_currentTab);
+                RefreshDiscStatus();
+                ResumeLayout(true);
+            };
+            hero.Controls.Add(_btnLang);
+
             // Nav tabs & device status cards inside bottom of hero (shape follows game genre!)
-            _tabMain = new LPillBtn { Text = "Main & Grafis", Location = new Point(24, 108), Size = new Size(126, 36), IsPill = _vt.IsPill, Radius = _vt.BtnRadius };
-            _tabMain.Click += (s, e) => SwitchTab("main");
-            _tabCtrl = new LPillBtn { Text = "Kontrol", Location = new Point(158, 108), Size = new Size(98, 36), IsPill = _vt.IsPill, Radius = _vt.BtnRadius };
-            _tabCtrl.Click += (s, e) => SwitchTab("ctrl");
-            _tabCheat = new LPillBtn { Text = "Cheat (0/" + _cheatSections.Count + ")", Location = new Point(264, 108), Size = new Size(122, 36), IsPill = _vt.IsPill, Radius = _vt.BtnRadius };
-            _tabCheat.Click += (s, e) => SwitchTab("cheat");
+            _tabMain = new LPillBtn { Text = Tr("Main & Grafis", "Play & Graphics"), Location = new Point(24, 108), Size = new Size(134, 36), IsPill = _vt.IsPill, Radius = _vt.BtnRadius };
+            _tabMain.Click += (s, e) => { _currentTab = "main"; SwitchTab("main"); };
+            _tabCtrl = new LPillBtn { Text = Tr("Kontrol", "Controls"), Location = new Point(166, 108), Size = new Size(98, 36), IsPill = _vt.IsPill, Radius = _vt.BtnRadius };
+            _tabCtrl.Click += (s, e) => { _currentTab = "ctrl"; SwitchTab("ctrl"); };
+            _tabCheat = new LPillBtn { Text = "Cheat (0/" + _cheatSections.Count + ")", Location = new Point(272, 108), Size = new Size(122, 36), IsPill = _vt.IsPill, Radius = _vt.BtnRadius };
+            _tabCheat.Click += (s, e) => { _currentTab = "cheat"; SwitchTab("cheat"); };
             hero.Controls.AddRange(new Control[] { _tabMain, _tabCtrl, _tabCheat });
 
             var devKbd = new DeviceCard("kbd", "Keyboard", "Siap", true) { Location = new Point(hero.Width - 438, 102) };
@@ -867,8 +884,8 @@ namespace Ps3NativeLauncher
 
         private void BuildMainPage()
         {
-            // Card 1: Disc File
-            var c1 = MakeCard(_pageMain, "File / Folder Game PS3 (PS3_GAME / EBOOT.elf / .iso)", 4, 96);
+            // Card 1: Game Path
+            var c1 = MakeCard(_pageMain, Tr("File / Folder Game PS3 (PS3_GAME / EBOOT.elf / .iso)", "PS3 Game File / Folder (PS3_GAME / EBOOT.elf / .iso)"), 4, 96);
             _discBox = new TextBox
             {
                 Text = _settings.discPath ?? "",
@@ -884,7 +901,7 @@ namespace Ps3NativeLauncher
 
             var btnBrowse = new LPillBtn
             {
-                Text = "Pilih Disc...",
+                Text = Tr("Pilih Game...", "Browse..."),
                 Location = new Point(c1.Width - 122, 36),
                 Size = new Size(104, 28),
                 FillA = LTheme.Input,
@@ -901,33 +918,33 @@ namespace Ps3NativeLauncher
             _discStatusLbl = new Label { Location = new Point(18, 68), AutoSize = true, Font = new Font("Segoe UI", 8.6f, FontStyle.Bold), ForeColor = LTheme.Ok };
             c1.Controls.Add(_discStatusLbl);
 
-            // Card 2: Graphics
-            var c2 = MakeCard(_pageMain, "Tampilan & Kualitas Grafis", 112, 198);
-            AddRowDrop(c2, "Perender GPU:", 18, 42, out _gpuBox, new[] { "D3D12 (Windows)", "Vulkan" }, _settings.backend);
-            AddRowDrop(c2, "Resolusi Internal:", 412, 42, out _scaleBox, new[] { "1x (720p Native)", "2x (1440p HD)", "3x (2160p 4K)", "4x (Ultra)" }, Math.Max(0, Math.Min(3, _settings.scale - 1)));
-            AddRowDrop(c2, "Ketajaman 2D / UI:", 18, 82, out _sharpBox, new[] { "Sharp (Default)", "Smooth (Linear)", "CAS Sharpen" }, _settings.filter);
-            AddRowDrop(c2, "BIOS Backend:", 412, 82, out _biosBox, new[] { "LV2 HLE (ps3recomp)" }, "LV2 HLE (ps3recomp)");
-            AddRowDrop(c2, "Kontroler:", 18, 122, out _ctrlBox, new[] { "DualShock 3", "XInput", "Keyboard + Mouse" }, _settings.controller);
+            // Card 2: Graphics (balanced symmetric 2-column grid)
+            var c2 = MakeCard(_pageMain, Tr("Tampilan & Kualitas Grafis", "Display & Graphics Quality"), 112, 198);
+            AddRowDrop(c2, Tr("Perender GPU:", "GPU Renderer:"), 18, 42, out _gpuBox, new[] { "D3D12 (Windows)", "Vulkan" }, _settings.backend);
+            AddRowDrop(c2, Tr("Resolusi Internal:", "Internal Res:"), 414, 42, out _scaleBox, new[] { "1x (720p Native)", "2x (1440p HD)", "3x (2160p 4K)", "4x (Ultra)" }, Math.Max(0, Math.Min(3, _settings.scale - 1)));
+            AddRowDrop(c2, Tr("Ketajaman 2D / UI:", "2D / UI Filter:"), 18, 82, out _sharpBox, new[] { "Sharp (Default)", "Smooth (Linear)", "CAS Sharpen" }, _settings.filter);
+            AddRowDrop(c2, "BIOS Backend:", 414, 82, out _biosBox, new[] { "LV2 HLE (ps3recomp)" }, "LV2 HLE (ps3recomp)");
+            AddRowDrop(c2, Tr("Kontroler:", "Controller:"), 18, 122, out _ctrlBox, new[] { "DualShock 3", "XInput", "Keyboard + Mouse" }, _settings.controller);
 
-            _chkWide = AddChk(c2, "Layar Lebar (16:9)", 412, 125, _settings.widescreen, 155);
-            _chkFull = AddChk(c2, "Layar Penuh (F11)", 580, 125, _settings.fullscreen, 165);
+            _chkWide = AddChk(c2, Tr("Layar Lebar (16:9)", "Widescreen (16:9)"), 414, 125, _settings.widescreen, 172);
+            _chkFull = AddChk(c2, Tr("Layar Penuh (F11)", "Fullscreen (F11)"), 598, 125, _settings.fullscreen, 178);
             _chkSpuInterp = AddChk(c2, "SPU Job Interp", 18, 160, _settings.spuInterp, 168);
-            _chkDiagLog = AddChk(c2, "Log Diagnostik", 210, 160, _settings.diagLog, 155);
-            _chkAudio = AddChk(c2, "Audio Aktif", 412, 160, _settings.audioEnabled, 130);
+            _chkDiagLog = AddChk(c2, Tr("Log Diagnostik", "Diagnostic Log"), 210, 160, _settings.diagLog, 168);
+            _chkAudio = AddChk(c2, Tr("Audio Aktif", "Audio Enabled"), 414, 160, _settings.audioEnabled, 160);
 
             // Card 3: Performance & Presets
-            var c3 = MakeCard(_pageMain, "Performa, FPS & Preset Cepat", 322, 126);
-            c3.Controls.Add(new Label { Text = "Mode Boot:", ForeColor = LTheme.Muted, AutoSize = true, Location = new Point(18, 44) });
-            c3.Controls.Add(new Label { Text = "Native x64 + HLE (ps3recomp)", ForeColor = LTheme.Text, AutoSize = true, Location = new Point(140, 44), Font = new Font("Segoe UI", 9f, FontStyle.Bold) });
-            AddRowDrop(c3, "Batas FPS:", 412, 38, out _fpsBox, new[] { "Uncapped (High FPS)", "144 FPS", "120 FPS", "60 FPS" }, _settings.fpsMode);
+            var c3 = MakeCard(_pageMain, Tr("Performa, FPS & Preset Cepat", "Performance, FPS & Quick Presets"), 322, 126);
+            c3.Controls.Add(new Label { Text = Tr("Mode Boot:", "Boot Mode:"), ForeColor = LTheme.Muted, AutoSize = true, Location = new Point(18, 44) });
+            c3.Controls.Add(new Label { Text = "Native x64 + HLE (ps3recomp)", ForeColor = LTheme.Text, AutoSize = true, Location = new Point(148, 44), Font = new Font("Segoe UI", 9f, FontStyle.Bold) });
+            AddRowDrop(c3, Tr("Batas FPS:", "FPS Limit:"), 414, 38, out _fpsBox, new[] { "Uncapped (High FPS)", "144 FPS", "120 FPS", "60 FPS" }, _settings.fpsMode);
 
             c3.Controls.Add(new Label { Text = "Preset:", ForeColor = LTheme.Muted, AutoSize = true, Location = new Point(18, 86) });
-            AddPresetBtn(c3, "Fast 1x", 76, 80, () => { _scaleBox.SelectedIndex = 0; _fpsBox.SelectedIndex = 3; });
-            AddPresetBtn(c3, "Balanced 2x", 164, 98, () => { _scaleBox.SelectedIndex = 1; _fpsBox.SelectedIndex = 2; });
-            AddPresetBtn(c3, "HD 3x", 270, 74, () => { _scaleBox.SelectedIndex = 2; _fpsBox.SelectedIndex = 1; });
-            AddPresetBtn(c3, "4K 4x", 352, 74, () => { _scaleBox.SelectedIndex = 3; _fpsBox.SelectedIndex = 0; });
-            AddPresetBtn(c3, "High FPS", 434, 98, () => { _fpsBox.SelectedIndex = 0; _chkSpuInterp.Checked = true; });
-            var btnReset = new LPillBtn { Text = "Reset Grafis", Location = new Point(c3.Width - 132, 80), Size = new Size(112, 28), FillA = LTheme.Input, FillB = LTheme.Input, BorderColor = LTheme.BorderLight };
+            AddPresetBtn(c3, "Fast 1x", 76, 74, () => { _scaleBox.SelectedIndex = 0; _fpsBox.SelectedIndex = 3; });
+            AddPresetBtn(c3, "Balanced 2x", 158, 96, () => { _scaleBox.SelectedIndex = 1; _fpsBox.SelectedIndex = 2; });
+            AddPresetBtn(c3, "HD 3x", 262, 68, () => { _scaleBox.SelectedIndex = 2; _fpsBox.SelectedIndex = 1; });
+            AddPresetBtn(c3, "4K 4x", 338, 68, () => { _scaleBox.SelectedIndex = 3; _fpsBox.SelectedIndex = 0; });
+            AddPresetBtn(c3, "High FPS", 414, 88, () => { _fpsBox.SelectedIndex = 0; _chkSpuInterp.Checked = true; });
+            var btnReset = new LPillBtn { Text = Tr("Reset Grafis", "Reset Graphics"), Location = new Point(c3.Width - 138, 80), Size = new Size(120, 28), FillA = LTheme.Input, FillB = LTheme.Input, BorderColor = LTheme.BorderLight };
             btnReset.Click += (s, e) => { _gpuBox.SelectedIndex = 0; _scaleBox.SelectedIndex = 1; _sharpBox.SelectedIndex = 0; _fpsBox.SelectedIndex = 0; _chkWide.Checked = false; _chkFull.Checked = false; _chkSpuInterp.Checked = true; _chkDiagLog.Checked = false; _chkAudio.Checked = true; };
             c3.Controls.Add(btnReset);
         }
@@ -942,7 +959,7 @@ namespace Ps3NativeLauncher
         private void AddRowDrop(Control parent, string label, int x, int y, out LDropdown dd, string[] items, int idx)
         {
             parent.Controls.Add(new Label { Text = label, ForeColor = LTheme.Muted, AutoSize = true, Location = new Point(x, y + 6) });
-            dd = new LDropdown { Location = new Point(x + 148, y), Size = new Size(216, 30), AccentColor = _accentA };
+            dd = new LDropdown { Location = new Point(x + 130, y), Size = new Size(240, 30), AccentColor = _accentA };
             dd.Items.AddRange(items);
             dd.SelectedIndex = Math.Max(0, Math.Min(items.Length - 1, idx));
             parent.Controls.Add(dd);
@@ -1429,28 +1446,48 @@ namespace Ps3NativeLauncher
         private void RefreshDiscStatus()
         {
             string p = _discBox.Text.Trim();
-            if (string.IsNullOrEmpty(p) || !File.Exists(p))
+            bool isDir = !string.IsNullOrEmpty(p) && Directory.Exists(p);
+            bool isFile = !string.IsNullOrEmpty(p) && File.Exists(p);
+            if (!isDir && !isFile)
             {
-                _discStatusLbl.Text = "Pilih file/folder game PS3 (PS3_GAME / EBOOT.elf / .iso)";
+                _discStatusLbl.Text = Tr("Pilih file/folder game PS3 (PS3_GAME / EBOOT.elf / .iso)", "Select PS3 game file/folder (PS3_GAME / EBOOT.elf / .iso)");
                 _discStatusLbl.ForeColor = LTheme.Warn;
                 return;
             }
-            string fn = Path.GetFileName(p);
+            string fn = Path.GetFileName(p.TrimEnd('\\', '/'));
+            if (isDir)
+            {
+                string detDir = Ps3DiscInspector.TryReadSerial(p);
+                string[] elfCands = { Path.Combine(p, "USRDIR", "EBOOT.elf"), Path.Combine(p, "PS3_GAME", "USRDIR", "EBOOT.elf"), Path.Combine(p, "EBOOT.elf") };
+                bool hasElf = false;
+                foreach (var ec in elfCands) if (File.Exists(ec)) { hasElf = true; break; }
+                if (hasElf)
+                {
+                    _discStatusLbl.Text = Tr("Game siap: ", "Game ready: ") + fn + (string.IsNullOrEmpty(detDir) ? " (EBOOT.elf \u2713)" : " (" + detDir + " \u00B7 EBOOT.elf \u2713)");
+                    _discStatusLbl.ForeColor = LTheme.Ok;
+                }
+                else
+                {
+                    _discStatusLbl.Text = Tr("EBOOT.elf belum ditemukan di folder ", "EBOOT.elf not found in folder ") + fn;
+                    _discStatusLbl.ForeColor = LTheme.Warn;
+                }
+                return;
+            }
             if (p.EndsWith(".elf", StringComparison.OrdinalIgnoreCase))
             {
-                _discStatusLbl.Text = "Game siap: " + fn + " (EBOOT.elf native \u2713)";
+                _discStatusLbl.Text = Tr("Game siap: ", "Game ready: ") + fn + " (EBOOT.elf native \u2713)";
                 _discStatusLbl.ForeColor = LTheme.Ok;
                 return;
             }
             string det = Ps3DiscInspector.TryReadSerial(p);
             if (!string.IsNullOrEmpty(det))
             {
-                _discStatusLbl.Text = "Disc siap: " + fn + " (" + det + " \u2713)";
+                _discStatusLbl.Text = Tr("Game siap: ", "Game ready: ") + fn + " (" + det + " \u2713)";
                 _discStatusLbl.ForeColor = LTheme.Ok;
             }
             else
             {
-                _discStatusLbl.Text = "Disc siap: " + fn;
+                _discStatusLbl.Text = Tr("Game siap: ", "Game ready: ") + fn;
                 _discStatusLbl.ForeColor = LTheme.Ok;
             }
         }
