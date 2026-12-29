@@ -1161,7 +1161,7 @@ namespace Ps3NativeHub
 
     internal sealed class HubForm : Form
     {
-        private const string AppVersion = "v1.1.1";
+        private const string AppVersion = "v1.1.2";
         private const string GhRepo = "RickyDzm/PS-3-NATIVE-PC";
 
         private readonly string _rootDir;
@@ -1985,6 +1985,25 @@ namespace Ps3NativeHub
             dlg.ShowDialog(this);
         }
 
+        private static bool IsNewerVersion(string candidate, string current)
+        {
+            if (string.IsNullOrEmpty(candidate)) return false;
+            if (string.IsNullOrEmpty(current)) return true;
+            var mc = Regex.Match(candidate, @"(\d+)\.(\d+)(?:\.(\d+))?");
+            var ml = Regex.Match(current, @"(\d+)\.(\d+)(?:\.(\d+))?");
+            if (!mc.Success || !ml.Success)
+                return !string.Equals(candidate, current, StringComparison.OrdinalIgnoreCase);
+            Version vc = new Version(
+                int.Parse(mc.Groups[1].Value),
+                int.Parse(mc.Groups[2].Value),
+                mc.Groups[3].Success ? int.Parse(mc.Groups[3].Value) : 0);
+            Version vl = new Version(
+                int.Parse(ml.Groups[1].Value),
+                int.Parse(ml.Groups[2].Value),
+                ml.Groups[3].Success ? int.Parse(ml.Groups[3].Value) : 0);
+            return vc > vl;
+        }
+
         private void CheckUpdatesAsync() { CheckUpdatesAsync(false); }
 
         private void CheckUpdatesAsync(bool manualCheck)
@@ -2059,10 +2078,11 @@ namespace Ps3NativeHub
                             if (tag.StartsWith("ps3-native-hub-", StringComparison.OrdinalIgnoreCase))
                             {
                                 string ver = tag.Substring("ps3-native-hub-".Length);
-                                if (hubTag == null && !string.Equals(ver, AppVersion, StringComparison.OrdinalIgnoreCase))
+                                if (IsNewerVersion(ver, AppVersion) && (hubTag == null || IsNewerVersion(ver, hubTag)))
                                 {
                                     hubTag = ver;
                                     hubUrl = url;
+                                    updates.RemoveAll(x => x.Kind == "hub");
                                     updates.Add(new UpdateItem
                                     {
                                         Kind = "hub",
@@ -2084,7 +2104,7 @@ namespace Ps3NativeHub
                                 foreach (var kv in localTags)
                                 {
                                     if (tag.StartsWith(kv.Key + "-v", StringComparison.OrdinalIgnoreCase) &&
-                                        !string.Equals(tag, kv.Value, StringComparison.OrdinalIgnoreCase) &&
+                                        IsNewerVersion(tag, kv.Value) &&
                                         !foundSlugs.Contains(kv.Key))
                                     {
                                         foundSlugs.Add(kv.Key);
